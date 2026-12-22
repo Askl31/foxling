@@ -14,7 +14,9 @@
     "test:watch": "vitest",
     "audit:content": "node scripts/check-quizzes.mjs",
     "build:art": "node scripts/build-art.mjs",
-    "build:stories": "node scripts/build-story-bank.mjs"
+    "build:stories": "node scripts/build-story-bank.mjs",
+    "audio:manifest": "node scripts/build-tts-manifest.mjs",
+    "audio:quality": "node scripts/generate-quality-audio.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

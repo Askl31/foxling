@@ -87,16 +87,18 @@ Au 22 décembre 2026, le manifeste commité contient **831 entrées et 15 270 ca
 ### Génération complète
 
 ```bash
-node scripts/build-tts-manifest.mjs
-node scripts/generate-audio.mjs --limit 20
-node scripts/generate-audio.mjs
-node scripts/build-tts-manifest.mjs --dry-run
+npm run audio:manifest
+npm run audio:quality -- --dry-run
+npm run audio:quality -- --limit 3 --yes
+npm run audio:quality -- --yes
+npm run audio:manifest -- --dry-run
 ```
 
 - La première commande réécrit `public/audio/manifest.json` en conservant les anciennes entrées et en ajoutant les prompts actuels.
-- `--limit 20` permet un premier lot limité ; la commande suivante reprend les fichiers manquants et ignore ceux déjà présents.
-- La simulation finale doit indiquer **0 à générer**. Sinon, lisez `public/audio/report.json` et corrigez la cause avant de relancer.
-- `MISTRAL_TTS_VOICE` est optionnel. Sans cette variable, le script utilise `voice_1786` ; vérifiez que cette voix est autorisée pour votre compte.
+- La simulation `audio:quality -- --dry-run` ne demande aucune clé et estime le volume et le coût.
+- `--limit 3 --yes` permet un premier essai payant ; la commande suivante reprend les fichiers manquants et ignore ceux déjà présents.
+- Le script utilise **Voxtral Mini TTS 3.1**, Sky (`voice_1786`) et `playful + slow` par défaut. La simulation finale doit indiquer **0 à générer**. Sinon, lisez `public/audio/report-quality.json` et corrigez la cause avant de relancer.
+- Consultez [**docs/GENERATION_VOIX.md**](GENERATION_VOIX.md) pour les autres voix, la configuration de la clé et les réglages de diction.
 
 Ne régénérez pas seulement le manifeste pour une mise en production : des entrées sans MP3 provoqueraient une requête de fichier absent avant le repli. Tant que les nouveaux MP3 ne sont pas prêts, conservez le manifeste commité existant.
 
@@ -133,6 +135,7 @@ node --check scripts/story-utils.mjs
 node --check scripts/build-story-bank.mjs
 node --check scripts/generate-content.mjs
 node --check scripts/build-tts-manifest.mjs
+node --check scripts/generate-quality-audio.mjs
 node scripts/build-tts-manifest.mjs --dry-run
 git diff --check
 git status --short

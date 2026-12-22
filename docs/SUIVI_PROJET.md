@@ -31,6 +31,7 @@ Dernière mise à jour : **22 décembre 2026** · Branche : `main`.
 - Réservation de `Simon Says` aux verbes et de `Feed Foxy` aux aliments ; chansons filtrées selon le mot révisé.
 - Correction du service worker pour ne plus transformer les API ou ressources absentes en page HTML.
 - Générateurs réparés : options CLI et chemins absolus respectés, 152 mots extraits, acteurs valides et identifiants d’histoires uniques lors des fusions.
+- Ajout de `generate-quality-audio.mjs` pour Voxtral 3.1 : simulation de coût, voix et diction configurables, reprise des MP3 et arrêt sur 401/403, couvert par trois tests sans appel réel.
 - Générateur IA parent utilisable via le proxy sans clé locale, avec choix du profil et distinction entre mots appris et mots-outils.
 - Normalisation des prénoms avec tiret, ponctuation des questions et suppression de l’article devant `rain` ; annulation d’une suppression sans changement d’onglet.
 - Mise à jour de Vite, Vitest, TypeScript et du plugin React : **0 vulnérabilité npm**.
@@ -38,7 +39,7 @@ Dernière mise à jour : **22 décembre 2026** · Branche : `main`.
 ## Vérifications effectuées
 
 ```text
-npm test                90/90 tests dans 15 fichiers
+npm test                93/93 tests dans 16 fichiers
 npm run build           typage TypeScript + build Vite 8.4.5 réussis
 npm run audit:content   152 mots, 100 pages rédigées à la main, 60 histoires générées, 10 comptes validés
 npm audit               0 vulnérabilité

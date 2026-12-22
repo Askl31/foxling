@@ -19,7 +19,7 @@ Prérequis : **Node.js 22.18 ou supérieur** (import TypeScript natif pour les s
 ```bash
 npm ci
 npm run dev             # serveur de développement
-npm test                # 90 tests unitaires et de régression
+npm test                # 93 tests unitaires et de régression
 npm run build           # typage + build de production
 npm run audit:content   # audit des mots, images, comptes et quiz
 npm audit               # audit des dépendances
@@ -30,7 +30,8 @@ Générateurs reproductibles :
 ```bash
 npm run build:art       # src/content/art.ts + public/art-review.html
 npm run build:stories   # src/content/generated-stories.json
-node scripts/build-tts-manifest.mjs --dry-run  # simulation audio sans écriture
+npm run audio:manifest -- --dry-run  # simulation du manifeste sans écriture
+npm run audio:quality -- --dry-run   # volume et coût TTS sans appel API
 ```
 
 ## Audio et hors ligne
@@ -40,6 +41,19 @@ node scripts/build-tts-manifest.mjs --dry-run  # simulation audio sans écriture
 - Les mini-jeux utilisent le MP3 pré-généré résolu par le manifeste, sinon la voix du navigateur. Une page d’histoire dynamique peut aussi appeler `/api/tts` si une clé serveur est configurée, avant le repli voix.
 - Sans clé, l’API répond **204**. Les audio dynamiques reçus sont mis en cache dans CacheStorage pour leurs prochaines lectures.
 - Le générateur détecte **243 nouveaux prompts ou chants sans MP3**. Ils ne sont pas ajoutés au manifeste commité avant leur synthèse ; les textes concernés utilisent le repli prévu.
+
+### Générer les voix après clonage
+
+Le script `scripts/generate-quality-audio.mjs` utilise **Voxtral Mini TTS 3.1**, avec voix et diction configurables. Il simule le coût sans clé, ne lance aucun appel sans `--yes` et reprend les MP3 déjà présents.
+
+```bash
+npm run audio:manifest
+npm run audio:quality -- --dry-run
+npm run audio:quality -- --limit 3 --yes   # petit essai payant
+npm run audio:quality -- --yes             # tout le lot payant
+```
+
+Consultez [**docs/GENERATION_VOIX.md**](docs/GENERATION_VOIX.md) pour configurer la clé, choisir Sky, Mary ou Harriet, lire le rapport et vérifier les fichiers avant de les committer.
 
 ## Architecture
 

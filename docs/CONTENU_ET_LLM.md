@@ -81,15 +81,15 @@ Le manifeste commité reste volontairement à 831 entrées tant que ces nouveaux
 ### 2. Régénérer le manifeste et les MP3
 
 ```bash
-node scripts/build-tts-manifest.mjs
-node scripts/generate-audio.mjs --limit 20
-node scripts/generate-audio.mjs
-node scripts/build-tts-manifest.mjs --dry-run
+npm run audio:manifest
+npm run audio:quality -- --limit 3 --yes
+npm run audio:quality -- --yes
+npm run audio:manifest -- --dry-run
 ```
 
-La première commande réécrit `public/audio/manifest.json`. Les commandes suivantes créent les MP3 manquants ; `--limit 20` limite le premier essai payant, puis la commande sans limite termine le lot en ignorant les fichiers déjà présents. La simulation finale doit annoncer zéro MP3 à générer.
+La première commande réécrit `public/audio/manifest.json`. Le script `quality` utilise **Voxtral Mini TTS 3.1**, Sky (`voice_1786`) et les tags `playful + slow` par défaut. `--limit 3` limite le premier essai payant ; la commande suivante termine le lot en ignorant les fichiers déjà présents. La simulation finale doit annoncer zéro MP3 à générer.
 
-Le script audio utilise le modèle `voxtral-mini-tts-3-0` et la voix `MISTRAL_TTS_VOICE` si elle est définie, sinon `voice_1786`. Vérifiez les tarifs, les voix autorisées et les quotas avant un lot complet. Le fichier `public/audio/report.json` indique les réussites et les échecs.
+Le rapport `public/audio/report-quality.json` indique les réussites, les échecs, les réglages et le coût estimatif. Consultez [**docs/GENERATION_VOIX.md**](GENERATION_VOIX.md) pour configurer la clé, comparer les voix et personnaliser la diction. L’ancien `scripts/generate-audio.mjs` reste disponible pour Voxtral 3.0.
 
 ### 3. Phrases dynamiques et ordre de lecture
 
