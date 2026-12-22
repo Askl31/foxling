@@ -15,6 +15,7 @@ import { writeFileSync, readFileSync, mkdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { parseOptions, parseWords } from './story-utils.mjs';
+import { isTtsExcluded, TTS_EXCLUSIONS } from './tts-exclusions.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -80,7 +81,7 @@ try {
   currentManifest = { entries: [], voice: 'voxtral-mini-tts-3-0' };
 }
 for (const entry of currentManifest.entries ?? []) {
-  if (typeof entry.slug !== 'string' || typeof entry.text !== 'string' || seenSlugs.has(entry.slug)) continue;
+  if (typeof entry.slug !== 'string' || typeof entry.text !== 'string' || isTtsExcluded(entry.slug) || seenSlugs.has(entry.slug)) continue;
   seenSlugs.add(entry.slug);
   entries.push(entry);
 }
@@ -98,6 +99,7 @@ function getTtsInput(text) {
 
 function addEntry(text, kind) {
   const slug = slugify(text);
+  if (isTtsExcluded(slug)) return;
   if (!seenSlugs.has(slug)) {
     seenSlugs.add(slug);
     const ttsInput = getTtsInput(text);
@@ -160,10 +162,13 @@ const options = parseOptions(process.argv.slice(2));
 if (typeof options.out === 'boolean') throw new Error('--out attend un chemin');
 const out = resolve(root, String(options.out ?? 'public/audio/manifest.json'));
 const missing = entries.filter((entry) => !existsSync(join(root, 'public/audio', `${entry.slug}.mp3`)));
-const manifest = { generatedAt: new Date().toISOString(), voice: currentManifest.voice ?? 'voxtral-mini-tts-3-0', count: entries.length, entries };
+const manifest = { generatedAt: new Date().toISOString(), voice: currentManifest.voice ?? 'voxtral-mini-tts-3-0', count: entries.length, entries, exclusions: TTS_EXCLUSIONS };
 if (options['dry-run'] !== true) {
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, JSON.stringify(manifest, null, 2));
 }
 console.log(`✅ ${entries.length} entrées TTS (${entries.length - missing.length} MP3 présents, ${missing.length} à générer)${options['dry-run'] === true ? ' — simulation' : ` → ${out}`}`);
 console.log(`   mots=${words.length}, chansons=${songEntries.length}, phrases fixes=${FIXED_PHRASES.length}`);
+for (const exclusion of TTS_EXCLUSIONS) {
+  console.log(`⏭️ ${exclusion.slug} exclu du manifeste : ${exclusion.reason} Repli : voix du navigateur.`);
+}

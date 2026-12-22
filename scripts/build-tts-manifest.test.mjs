@@ -50,6 +50,11 @@ describe('TTS manifest generator', () => {
         expect(byText.get(text), text).toMatchObject({ kind });
       }
       expect(byText.has('cat, cat, cat!')).toBe(false);
+      expect(byText.has('Find the black one!')).toBe(false);
+      expect(generated.entries.some((entry) => entry.slug === 'find-the-black-one-ghe')).toBe(false);
+      expect(generated.exclusions).toEqual([
+        expect.objectContaining({ slug: 'find-the-black-one-ghe', fallback: 'browser-speech' }),
+      ]);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

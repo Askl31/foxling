@@ -2,6 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isTtsExcluded, TTS_EXCLUSIONS } from './tts-exclusions.mjs';
 
 const root = process.env.FOXLING_ROOT ?? fileURLToPath(new URL('../', import.meta.url));
 const args = process.argv.slice(2);
@@ -30,7 +31,11 @@ async function main() {
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
   if (!Array.isArray(manifest.entries)) throw new Error('Manifeste audio invalide.');
   const outputDir = dirname(manifestPath);
-  const missing = manifest.entries.filter((entry) => force || !existsSync(join(outputDir, `${entry.slug}.mp3`)));
+  const entries = manifest.entries.filter((entry) => !isTtsExcluded(entry.slug));
+  for (const exclusion of TTS_EXCLUSIONS) {
+    console.log(`⏭️ ${exclusion.slug} exclu : ${exclusion.reason} Repli : voix du navigateur.`);
+  }
+  const missing = entries.filter((entry) => force || !existsSync(join(outputDir, `${entry.slug}.mp3`)));
   const selected = missing.slice(0, limit);
   const items = selected.map((entry) => ({ ...entry, input: `${prefix}${entry.ttsInput ?? entry.text}` }));
   const characters = items.reduce((sum, item) => sum + item.input.length, 0);
@@ -119,8 +124,9 @@ async function main() {
     requested: items.length,
     done: completed,
     failed: failures.length,
-    alreadyPresent: manifest.entries.length - missing.length,
+    alreadyPresent: entries.length - missing.length,
     deferred: missing.length - selected.length,
+    exclusions: TTS_EXCLUSIONS,
     characters,
     estimatedUSD: Number(estimatedUSD.toFixed(4)),
     estimatedEUR: Number(estimatedEUR.toFixed(4)),
@@ -129,7 +135,7 @@ async function main() {
   };
   const reportPath = join(outputDir, 'report-quality.json');
   writeFileSync(reportPath, JSON.stringify(report, null, 2));
-  console.log(`Terminé: ${completed} créés, ${failures.length} échecs, ${report.deferred} différés. Rapport: ${reportPath}`);
+  console.log(`Terminé: ${completed} créés, ${failures.length} échecs, ${report.deferred} différés, ${TTS_EXCLUSIONS.length} exclus. Rapport: ${reportPath}`);
   if (failures.length) process.exitCode = 1;
 }
 

@@ -18,6 +18,7 @@ function createFixture() {
   mkdirSync(audioDir, { recursive: true });
   writeFileSync(join(audioDir, 'manifest.json'), JSON.stringify({
     entries: [
+      { slug: 'find-the-black-one-ghe', text: 'Find the black one!', kind: 'prompt-show-me' },
       { slug: 'existing', text: 'cat', kind: 'word' },
       { slug: 'new-prompt', text: 'Show me: jump!', kind: 'prompt-show-me' },
       { slug: 'new-chant', text: 'dog, dog, dog!', kind: 'chant' },
@@ -57,6 +58,7 @@ describe('generate-quality-audio', () => {
       expect(result.stdout).toContain('voxtral-mini-tts-3-1');
       expect(result.stdout).toContain('2 fichiers');
       expect(result.stdout).toContain('[emotion=playful][pace=slow]');
+      expect(result.stdout).toContain('find-the-black-one-ghe exclu');
       expect(existsSync(join(directory, 'public/audio/new-prompt.mp3'))).toBe(false);
       expect(existsSync(join(directory, 'public/audio/report-quality.json'))).toBe(false);
     } finally {
@@ -108,6 +110,11 @@ describe('generate-quality-audio', () => {
         alreadyPresent: 1,
       });
       expect(report.generatedFiles).toHaveLength(2);
+      expect(report.exclusions).toEqual([
+        expect.objectContaining({ slug: 'find-the-black-one-ghe', fallback: 'browser-speech' }),
+      ]);
+      expect(report.generatedFiles.some((file) => file.slug === 'find-the-black-one-ghe')).toBe(false);
+      expect(existsSync(join(directory, 'public/audio/find-the-black-one-ghe.mp3'))).toBe(false);
       for (const file of report.generatedFiles) {
         const path = join(directory, file.path);
         expect(existsSync(path)).toBe(true);
@@ -121,6 +128,37 @@ describe('generate-quality-audio', () => {
       expect(repeated.done).toBe(0);
       expect(repeated.alreadyPresent).toBe(3);
       expect(requestCount(log)).toBe(2);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('ne demande jamais le slug exclu, même avec --force', () => {
+    const directory = createFixture();
+    const mock = join(directory, 'mock.mjs');
+    const log = join(directory, 'requests.log');
+    writeFileSync(mock, `
+      import { appendFileSync } from 'node:fs';
+      globalThis.fetch = async (url, options) => {
+        const body = JSON.parse(options.body);
+        appendFileSync(process.env.MOCK_REQUEST_LOG, body.input + '\\n');
+        const bytes = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(512, 1)]);
+        return new Response(bytes, { status: 200, headers: { 'Content-Type': 'audio/mpeg' } });
+      };
+    `);
+
+    try {
+      const result = run(directory, ['--yes', '--force', '--limit', '1'], {
+        MISTRAL_API_KEY: 'dummy',
+        MOCK_REQUEST_LOG: log,
+      }, ['--import', mock]);
+      expect(result.status, result.stderr || result.stdout).toBe(0);
+      const report = JSON.parse(readFileSync(join(directory, 'public/audio/report-quality.json'), 'utf8'));
+      expect(report.requested).toBe(1);
+      expect(report.generatedFiles.map((file) => file.slug)).toEqual(['existing']);
+      expect(requestCount(log)).toBe(1);
+      expect(readFileSync(log, 'utf8')).not.toContain('Find the black one!');
+      expect(existsSync(join(directory, 'public/audio/find-the-black-one-ghe.mp3'))).toBe(false);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

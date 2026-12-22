@@ -31,7 +31,8 @@ Dernière mise à jour : **22 décembre 2026** · Branche : `main`.
 - Réservation de `Simon Says` aux verbes et de `Feed Foxy` aux aliments ; chansons filtrées selon le mot révisé.
 - Correction du service worker pour ne plus transformer les API ou ressources absentes en page HTML.
 - Générateurs réparés : options CLI et chemins absolus respectés, 152 mots extraits, acteurs valides et identifiants d’histoires uniques lors des fusions.
-- Ajout de `generate-quality-audio.mjs` pour Voxtral 3.1 : simulation de coût, voix et diction configurables, reprise des MP3 et arrêt sur 401/403, couvert par trois tests sans appel réel.
+- Ajout de `generate-quality-audio.mjs` pour Voxtral 3.1 : simulation de coût, voix et diction configurables, reprise des MP3 et arrêt sur 401/403, couvert par quatre tests sans appel réel.
+- Exclusion explicite de `find-the-black-one-ghe` après un guardrail Mistral : aucun appel, même avec `--force`, retrait du manifeste régénéré et repli testé vers la voix du navigateur.
 - Générateur IA parent utilisable via le proxy sans clé locale, avec choix du profil et distinction entre mots appris et mots-outils.
 - Normalisation des prénoms avec tiret, ponctuation des questions et suppression de l’article devant `rain` ; annulation d’une suppression sans changement d’onglet.
 - Mise à jour de Vite, Vitest, TypeScript et du plugin React : **0 vulnérabilité npm**.
@@ -39,7 +40,7 @@ Dernière mise à jour : **22 décembre 2026** · Branche : `main`.
 ## Vérifications effectuées
 
 ```text
-npm test                93/93 tests dans 16 fichiers
+npm test                95/95 tests dans 16 fichiers
 npm run build           typage TypeScript + build Vite 8.4.5 réussis
 npm run audit:content   152 mots, 100 pages rédigées à la main, 60 histoires générées, 10 comptes validés
 npm audit               0 vulnérabilité
@@ -61,5 +62,5 @@ Revue visuelle rasterisée des illustrations et parcours Chromium en **1024 × 7
 
 - Le parcours automatisé utilise Chromium en format tablette ; les gestes tactiles, haut-parleurs et voix d’une tablette physique restent à valider.
 - Les nouveaux textes non pré-générés utilisent la voix du navigateur dans les jeux ; les pages d’histoire peuvent aussi appeler l’API TTS si elle est configurée. Seules les ressources déjà mises en cache sont garanties hors ligne.
-- Le générateur audio détecte 243 nouveaux prompts ou chants sans MP3. Leur synthèse payante n’a pas été lancée et le manifeste commité reste à 831 entrées.
+- Le générateur audio détecte 242 nouveaux prompts ou chants sans MP3. Leur synthèse payante n’a pas été lancée dans le sandbox et le manifeste commité reste à 831 entrées. `find-the-black-one-ghe` est exclu explicitement après le guardrail Mistral et utilise la voix du navigateur.
 - Les anciens progrès v1 étaient communs : ils sont attribués au profil actif lors de la migration, car il est impossible de les répartir rétrospectivement entre les enfants.

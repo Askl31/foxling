@@ -74,9 +74,9 @@ La requête contient le prénom, les passions et les mots réellement au stade `
 node scripts/build-tts-manifest.mjs --dry-run
 ```
 
-Au 22 décembre 2026, la simulation contient **1 074 textes** : les 831 entrées existantes, toutes avec leur MP3, et **243 nouveaux textes** à synthétiser. Le générateur conserve les anciennes entrées et leurs slugs, puis ajoute les consignes adaptées aux types de mots et les chants de secours qui n’ont pas de chanson correspondante.
+Au 22 décembre 2026, la simulation contient **1 073 textes** : les 831 entrées existantes, toutes avec leur MP3, et **242 nouveaux textes** à synthétiser. Le générateur conserve les anciennes entrées et leurs slugs, puis ajoute les consignes adaptées aux types de mots et les chants de secours qui n’ont pas de chanson correspondante. `Find the black one!` (`find-the-black-one-ghe`) est retiré après un HTTP 403 `guardrail_violation` ; ce prompt utilise la voix du navigateur.
 
-Le manifeste commité reste volontairement à 831 entrées tant que ces nouveaux MP3 ne sont pas générés. Les nouveaux prompts utilisent ainsi directement le repli prévu au lieu de référencer un fichier absent.
+Le manifeste commité reste volontairement à 831 entrées tant que ces nouveaux MP3 ne sont pas générés. Les nouveaux prompts utilisent ainsi directement le repli prévu au lieu de référencer un fichier absent. Les exclusions sont listées dans la propriété `exclusions` du manifeste régénéré et dans `scripts/tts-exclusions.mjs`.
 
 ### 2. Régénérer le manifeste et les MP3
 
@@ -87,7 +87,7 @@ npm run audio:quality -- --yes
 npm run audio:manifest -- --dry-run
 ```
 
-La première commande réécrit `public/audio/manifest.json`. Le script `quality` utilise **Voxtral Mini TTS 3.1**, Sky (`voice_1786`) et les tags `playful + slow` par défaut. `--limit 3` limite le premier essai payant ; la commande suivante termine le lot en ignorant les fichiers déjà présents. La simulation finale doit annoncer zéro MP3 à générer.
+La première commande réécrit `public/audio/manifest.json`. Le script `quality` utilise **Voxtral Mini TTS 3.1**, Sky (`voice_1786`) et les tags `playful + slow` par défaut. `--limit 3` limite le premier essai payant ; la commande suivante termine le lot en ignorant les fichiers déjà présents. La simulation finale doit annoncer zéro MP3 à générer. Le slug exclu `find-the-black-one-ghe` n’est jamais demandé, même avec `--force`, et son prompt reste lu par la voix du navigateur.
 
 Le rapport `public/audio/report-quality.json` indique les réussites, les échecs, les réglages et le coût estimatif. Consultez [**docs/GENERATION_VOIX.md**](GENERATION_VOIX.md) pour configurer la clé, comparer les voix et personnaliser la diction. L’ancien `scripts/generate-audio.mjs` reste disponible pour Voxtral 3.0.
 

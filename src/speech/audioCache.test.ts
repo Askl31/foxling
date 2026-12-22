@@ -25,6 +25,22 @@ afterEach(() => {
   AudioMock.instances = 0;
 });
 
+describe('repli vers la voix du navigateur', () => {
+  it('ne tente pas de lire un MP3 pour un prompt exclu du manifeste', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({
+      entries: [{ slug: 'black-xxx', text: 'black' }],
+    }), { status: 200 }))));
+    vi.stubGlobal('Audio', AudioMock);
+    const fallback = vi.fn().mockResolvedValue(undefined);
+    const audioCache = await import('./audioCache');
+
+    await audioCache.playAudio('Find the black one!', fallback);
+
+    expect(AudioMock.instances).toBe(0);
+    expect(fallback).toHaveBeenCalledWith('Find the black one!');
+  });
+});
+
 describe('annulation audio pendant le chargement du manifeste', () => {
   it('ne démarre ni MP3 ni voix de secours après stopAudio', async () => {
     let resolveFetch!: (response: Response) => void;

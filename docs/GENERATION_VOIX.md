@@ -2,7 +2,8 @@
 
 Ce guide utilise les scripts présents dans le dépôt après un `git clone` :
 
-- `scripts/build-tts-manifest.mjs` : conserve les entrées audio existantes et ajoute les prompts actuels ;
+- `scripts/build-tts-manifest.mjs` : conserve les entrées audio existantes et ajoute les prompts actuels, hors exclusions explicites ;
+- `scripts/tts-exclusions.mjs` : centralise les slugs exclus, leur raison et leur repli ;
 - `scripts/generate-quality-audio.mjs` : génère les MP3 manquants avec **Voxtral Mini TTS 3.1**, écrit le rapport `public/audio/report-quality.json` et reprend les fichiers déjà présents ;
 - `scripts/generate-quality-audio.test.mjs` : teste le générateur avec une API simulée, sans appel réel.
 
@@ -45,11 +46,11 @@ La première commande réécrit `public/audio/manifest.json`. La seconde ne dema
 
 Avec le curriculum actuel et les réglages par défaut `playful + slow`, le résultat attendu est :
 
-- **243 MP3 manquants** ;
-- **11 756 caractères**, tags compris ;
-- environ **0,1528 USD / 0,1299 EUR**, hors éventuels minimums de facturation.
+- **242 MP3 manquants** ;
+- **11 709 caractères**, tags compris ;
+- environ **0,1522 USD / 0,1294 EUR**, hors éventuels minimums de facturation.
 
-Sans tags, le volume est de 4 952 caractères, environ 0,0644 USD / 0,0547 EUR. Vérifiez les tarifs et quotas de votre compte avant `--yes`.
+Sans tags, le volume est de 4 933 caractères, environ 0,0641 USD / 0,0545 EUR. Vérifiez les tarifs et quotas de votre compte avant `--yes`.
 
 ## 3. Choisir la voix
 
@@ -108,7 +109,20 @@ MISTRAL_TTS_EMOTION= MISTRAL_TTS_PACE= npm run audio:quality -- --yes
 
 Les émotions et rythmes acceptés sont validés par le script. Le modèle ajoute aussi `language: "en"` pour garantir la prononciation anglaise.
 
-## 5. Comprendre le rapport
+## 5. Exclusion explicite d’un prompt
+
+`scripts/tts-exclusions.mjs` contient actuellement une exclusion :
+
+- slug : `find-the-black-one-ghe` ;
+- texte : `Find the black one!` ;
+- cause : HTTP 403 `guardrail_violation`, code 1920 ;
+- repli : `browser-speech`, la voix du navigateur.
+
+Cette exclusion ne contourne pas la décision de Mistral et ne déguise pas le texte. Le générateur retire le slug avant la sélection des fichiers, **même avec `--force`**, et le consigne dans `exclusions` du rapport. Le générateur de manifeste retire également cette entrée, y compris si elle provient d’un ancien manifeste, et recopie la liste dans la propriété `exclusions` du JSON.
+
+Comme le prompt n’est plus résolu par le manifeste, `playAudio` appelle directement la voix du navigateur sans tenter de charger un MP3 absent. Les autres fichiers manquants peuvent être générés normalement. Ne retirez cette exclusion qu’après une revue explicite du blocage par Mistral, puis régénérez le manifeste et l’audio concerné.
+
+## 6. Comprendre le rapport
 
 `public/audio/report-quality.json` contient :
 
@@ -116,11 +130,12 @@ Les émotions et rythmes acceptés sont validés par le script. Le modèle ajout
 - le nombre de fichiers demandés, créés, différés et en échec ;
 - les caractères facturés estimés et le coût indicatif ;
 - `generatedFiles` : les chemins relatifs des MP3 créés, utiles pour la relecture et l’ajout Git ;
-- `failures` : les erreurs par slug, sans la clé API.
+- `failures` : les erreurs par slug, sans la clé API ;
+- `exclusions` : les slugs volontairement exclus, leur raison et leur repli.
 
-Une erreur **401/403** arrête les nouveaux appels au lieu de multiplier les tentatives. Vérifiez alors les permissions Voxtral TTS, les crédits API et la validité de la clé. Ne la partagez pas pour demander de l’aide.
+Une erreur **401/403** arrête les nouveaux appels au lieu de multiplier les tentatives. Pour une 401, vérifiez la clé et les permissions Voxtral TTS. Une 403 peut aussi être un `guardrail_violation` : dans ce cas, ne reformulez pas le texte pour contourner le blocage ; utilisez une exclusion documentée ou demandez une revue à Mistral. Ne partagez jamais la clé pour demander de l’aide.
 
-## 6. Vérifier avant de committer
+## 7. Vérifier avant de committer
 
 ```bash
 npm run audio:manifest -- --dry-run
@@ -142,7 +157,10 @@ git restore -- public/audio/manifest.json
 Après relecture, stagez les chemins explicitement :
 
 ```bash
-git add -- scripts/generate-quality-audio.mjs \
+git add -- scripts/tts-exclusions.mjs \
+  scripts/build-tts-manifest.mjs \
+  scripts/build-tts-manifest.test.mjs \
+  scripts/generate-quality-audio.mjs \
   scripts/generate-quality-audio.test.mjs \
   public/audio/manifest.json \
   public/audio/report-quality.json \

@@ -82,7 +82,7 @@ git diff --cached --check
 node scripts/build-tts-manifest.mjs --dry-run
 ```
 
-Au 22 décembre 2026, le manifeste commité contient **831 entrées et 15 270 caractères**, et le dossier contient **1 003 MP3**. La simulation complète propose 1 074 entrées : 831 sont déjà disponibles et 243 restent à synthétiser. Ces valeurs évolueront avec le curriculum.
+Au 22 décembre 2026, le manifeste commité contient **831 entrées et 15 270 caractères**, et le dossier contient **1 003 MP3**. La simulation complète propose 1 073 entrées : 831 sont déjà disponibles et 242 restent à synthétiser. Le prompt `Find the black one!` (`find-the-black-one-ghe`) est exclu explicitement après un HTTP 403 `guardrail_violation` et utilise la voix du navigateur. Ces valeurs évolueront avec le curriculum.
 
 ### Génération complète
 
@@ -94,7 +94,8 @@ npm run audio:quality -- --yes
 npm run audio:manifest -- --dry-run
 ```
 
-- La première commande réécrit `public/audio/manifest.json` en conservant les anciennes entrées et en ajoutant les prompts actuels.
+- La première commande réécrit `public/audio/manifest.json` en conservant les anciennes entrées et en ajoutant les prompts actuels, sauf ceux de `scripts/tts-exclusions.mjs`.
+- `find-the-black-one-ghe` n’est ni émis dans le manifeste ni envoyé à l’API, même avec `--force`. Ce n’est pas une reformulation destinée à contourner le guardrail : le prompt conserve son texte et utilise la voix du navigateur.
 - La simulation `audio:quality -- --dry-run` ne demande aucune clé et estime le volume et le coût.
 - `--limit 3 --yes` permet un premier essai payant ; la commande suivante reprend les fichiers manquants et ignore ceux déjà présents.
 - Le script utilise **Voxtral Mini TTS 3.1**, Sky (`voice_1786`) et `playful + slow` par défaut. La simulation finale doit indiquer **0 à générer**. Sinon, lisez `public/audio/report-quality.json` et corrigez la cause avant de relancer.
@@ -135,6 +136,7 @@ node --check scripts/story-utils.mjs
 node --check scripts/build-story-bank.mjs
 node --check scripts/generate-content.mjs
 node --check scripts/build-tts-manifest.mjs
+node --check scripts/tts-exclusions.mjs
 node --check scripts/generate-quality-audio.mjs
 node scripts/build-tts-manifest.mjs --dry-run
 git diff --check
