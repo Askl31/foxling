@@ -1,8 +1,8 @@
-import { defineConfig, loadEnv } from 'vite';
+import { loadEnv } from 'vite';
 import type { Plugin } from 'vite';
-import type { UserConfig } from 'vitest/config';
+import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
-import { handleTtsRequest } from './server/ttsCore';
+import { handleTtsRequest } from './server/ttsCore.ts';
 
 interface DevRequest {
   method?: string;
@@ -85,6 +85,6 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'scripts/**/*.test.mjs'],
   },
-} as UserConfig & { test?: unknown });
+});

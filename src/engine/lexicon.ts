@@ -43,6 +43,7 @@ const STOPWORDS = new Set([
   'jumps',
   'let',
   'lets',
+  "let's",
   'listen',
   'little',
   'look',
@@ -92,6 +93,11 @@ const STOPWORDS = new Set([
   'was',
   'we',
   'what',
+  "what's",
+  "who's",
+  'whats',
+  'whos',
+  'where',
   'who',
   'with',
   'wow',
@@ -99,6 +105,7 @@ const STOPWORDS = new Set([
   'you',
   'your',
   'yum',
+  'yummy',
   'am',
   'ate',
   'brushes',
@@ -172,29 +179,32 @@ const STOPWORDS = new Set([
   'swings',
   'find',
   'finds',
+  'falls',
 ]);
 
 /**
  * Normalise un mot de l'histoire : minuscules, sans ponctuation.
  */
 export function normalizeToken(raw: string): string {
-  return raw.toLowerCase().replace(/[^a-z'-]/g, '');
+  return raw.toLowerCase().replace(/[^a-z']/g, '');
 }
 
 /**
  * Liste blanche stricte (§8.1) : mots autorisés = Acquired ∪ D30 ∪ D14 ∪ mots de la session du jour. Un pluriel en -s est accepté si son lemme est autorisé.
  * Les mots-outils grammaticaux de base et le nom du personnage sont toujours autorisés.
  */
+export function learnedWordIds(wordStates: Record<string, { stage: Stage }>): Set<string> {
+  return new Set(Object.entries(wordStates)
+    .filter(([, state]) => state.stage === 'D14' || state.stage === 'D30' || isAcquired(state.stage))
+    .map(([id]) => id));
+}
+
 export function allowedLexicon(
   wordStates: Record<string, { stage: Stage }>,
   sessionWordIds: string[] = [],
 ): Set<string> {
   const allowed = new Set<string>(STOPWORDS);
-  for (const [id, st] of Object.entries(wordStates)) {
-    if (st.stage === 'D14' || st.stage === 'D30' || isAcquired(st.stage)) {
-      allowed.add(id);
-    }
-  }
+  for (const id of learnedWordIds(wordStates)) allowed.add(id);
   for (const id of sessionWordIds) allowed.add(id);
   return allowed;
 }
@@ -206,12 +216,15 @@ export function allowedLexicon(
 export function validateStory(story: Story, allowed: Set<string>): string[] {
   const violations: string[] = [];
   for (const page of story.pages) {
-    for (const token of page.text.split(/\s+/)) {
-      const norm = normalizeToken(token);
-      if (!norm) continue;
-      if (allowed.has(norm)) continue;
-      if (norm.endsWith('s') && norm.length > 3 && allowed.has(norm.slice(0, -1))) continue;
-      violations.push(norm);
+    const texts = [page.text, page.question?.prompt ?? '', ...(page.question?.choices ?? [])];
+    for (const text of texts) {
+      for (const token of text.split(/\s+/)) {
+        const norm = normalizeToken(token);
+        if (!norm) continue;
+        if (allowed.has(norm)) continue;
+        if (norm.endsWith('s') && norm.length > 3 && allowed.has(norm.slice(0, -1))) continue;
+        violations.push(norm);
+      }
     }
   }
   return [...new Set(violations)];

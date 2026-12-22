@@ -1,18 +1,17 @@
 import { useState } from 'react';
-import { removeProfile, updateProfile, addCustomWord, removeCustomWord, customWordsFor } from '../store/store';
+import { removeProfile, updateProfile, addCustomWord, removeCustomWord, customWordsFor, wordStatesFor, parseBackup } from '../store/store';
 import { STAGE_ORDER } from '../engine/stages';
 import { wordArt } from '../content/art';
 import { setDevMistralKey, hasDevMistralKey, clearDevMistralKey, generateStoryWithMistral } from '../speech/mistralClient';
-import { validateStory, allowedLexicon } from '../engine/lexicon';
-import { wordArt as artFor } from '../content/art';
+import { validateStory, allowedLexicon, learnedWordIds, normalizeToken } from '../engine/lexicon';
 import { WORDS_ALL } from '../content/curriculum';
 import type { AppState, ChildProfile, Story, WordLike } from '../engine/types';
 import { isLockConfigured, setLockCode, removeLock } from '../store/lock';
 
 const CUSTOM_SVGS = ['teddy', 'ball', 'star', 'flower', 'house', 'car', 'cat', 'dog', 'apple'];
 
-function StickerAlbum({ state, customs }: { state: AppState; customs: WordLike[] }) {
-  const entries = Object.entries(state.wordStates);
+function StickerAlbum({ state, profileId, customs }: { state: AppState; profileId: string; customs: WordLike[] }) {
+  const entries = Object.entries(wordStatesFor(state, profileId));
   const pool = [...WORDS_ALL, ...customs];
 
   if (entries.length === 0) {
@@ -44,7 +43,7 @@ function StickerAlbum({ state, customs }: { state: AppState; customs: WordLike[]
   );
 }
 
-function BackupRestorePanel({ state, onChange }: { state: AppState; onChange: (s: AppState) => void }) {
+function BackupRestorePanel({ state, onChange, onRestored }: { state: AppState; onChange: (s: AppState) => void; onRestored: (s: AppState) => void }) {
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const exportBackup = () => {
@@ -62,9 +61,10 @@ function BackupRestorePanel({ state, onChange }: { state: AppState; onChange: (s
     const reader = new FileReader();
     reader.onload = (ev) => {
       try {
-        const parsed = JSON.parse(ev.target?.result as string) as AppState;
-        if (parsed.profiles && parsed.wordStates && parsed.settings) {
+        const parsed = parseBackup(JSON.parse(ev.target?.result as string));
+        if (parsed) {
           onChange(parsed);
+          onRestored(parsed);
           setMsg({ type: 'ok', text: '✅ Sauvegarde restaurée avec succès ! Vos profils et données sont à jour.' });
         } else {
           setMsg({ type: 'err', text: '❌ Le fichier sélectionné n\'est pas une sauvegarde Foxling valide.' });
@@ -160,6 +160,7 @@ export function ParentDashboard({ state, onChange, onBack }: { state: AppState; 
   const [wordsView, setWordsView] = useState<'album' | 'table'>('album');
 
   const profile = state.profiles.find((p) => p.id === tab);
+  const profileWords = profile ? wordStatesFor(state, profile.id) : {};
 
   const testVoice = () => {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -208,19 +209,19 @@ export function ParentDashboard({ state, onChange, onBack }: { state: AppState; 
           <div className="parent-card">
             <h2>📈 Statistiques de {profile.name}</h2>
             <div className="stat-grid">
-              <div className="stat">
-                <span className="stat-num">{Object.values(state.wordStates).filter((w) => w.stage === 'Acquired').length}</span>
+              <div className="stat" title="Mots ayant atteint le stade Acquired">
+                <span className="stat-num">{Object.values(profileWords).filter((w) => w.stage === 'Acquired').length}</span>
                 <span className="stat-label">⭐ Mots acquis</span>
               </div>
-              <div className="stat">
-                <span className="stat-num">{Object.keys(state.wordStates).length}</span>
+              <div className="stat" title="Tous les mots rencontrés dans les jeux de ce profil">
+                <span className="stat-num">{Object.keys(profileWords).length}</span>
                 <span className="stat-label">👁️ Mots vus</span>
               </div>
-              <div className="stat">
+              <div className="stat" title="Nombre de jours avec une session terminée">
                 <span className="stat-num">{(state.history[profile.id] ?? []).length}</span>
                 <span className="stat-label">📅 Sessions jouées</span>
               </div>
-              <div className="stat">
+              <div className="stat" title="Réussites du premier coup divisées par les révisions, hors nouveaux mots et histoire">
                 <span className="stat-num">
                   {(() => {
                     const h = state.history[profile.id] ?? [];
@@ -238,7 +239,7 @@ export function ParentDashboard({ state, onChange, onBack }: { state: AppState; 
           <div className="parent-card">
             <div className="card-header-split">
               <div>
-                <h3>📚 Vocabulaire ({Object.keys(state.wordStates).length} mot{Object.keys(state.wordStates).length > 1 ? 's' : ''})</h3>
+                <h3>📚 Vocabulaire ({Object.keys(profileWords).length} mot{Object.keys(profileWords).length > 1 ? 's' : ''})</h3>
                 <p className="card-subtitle">Visualisez les progrès de mémorisation mot par mot</p>
               </div>
               <div className="tabs">
@@ -252,13 +253,13 @@ export function ParentDashboard({ state, onChange, onBack }: { state: AppState; 
             </div>
 
             {wordsView === 'album' ? (
-              <StickerAlbum state={state} customs={customWordsFor(state, profile.id)} />
+              <StickerAlbum state={state} profileId={profile.id} customs={customWordsFor(state, profile.id)} />
             ) : (
               <div className="table-responsive">
                 <table className="words-table">
                   <thead><tr><th>Mot</th><th>Stade</th><th>Prochaine révision</th><th>Relances</th></tr></thead>
                   <tbody>
-                    {Object.entries(state.wordStates)
+                    {Object.entries(profileWords)
                       .sort((a, b) => STAGE_ORDER.indexOf(a[1].stage) - STAGE_ORDER.indexOf(b[1].stage))
                       .slice(0, 40)
                       .map(([id, ws]) => (
@@ -335,7 +336,7 @@ export function ParentDashboard({ state, onChange, onBack }: { state: AppState; 
             <div className="danger-zone">
               <h4>Zone sensible</h4>
               <p className="muted">Supprime définitivement ce profil et son historique local.</p>
-              <button className="danger-btn" onClick={() => { if (confirm(`Supprimer définitivement le profil de ${profile.name} ?`)) onChange(removeProfile(state, profile.id)); }}>
+              <button className="danger-btn" onClick={() => { if (confirm(`Supprimer définitivement le profil de ${profile.name} ?`)) { onChange(removeProfile(state, profile.id)); setTab('reglages'); } }}>
                 🗑️ Supprimer ce profil
               </button>
             </div>
@@ -412,7 +413,7 @@ export function ParentDashboard({ state, onChange, onBack }: { state: AppState; 
             <p className="card-subtitle">
               Vos données sont stockées uniquement sur cet appareil. Exportez régulièrement un fichier JSON pour prévenir toute purge du navigateur ou pour transférer les progrès sur une autre tablette.
             </p>
-            <BackupRestorePanel state={state} onChange={onChange} />
+            <BackupRestorePanel state={state} onChange={onChange} onRestored={(restored) => setTab(restored.activeProfileId ?? restored.profiles[0]?.id ?? 'reglages')} />
           </div>
 
           <div className="parent-card">
@@ -426,7 +427,7 @@ export function ParentDashboard({ state, onChange, onBack }: { state: AppState; 
           <div className="parent-card">
             <h2>🤖 Générateur d'histoires IA (Avancé / Optionnel)</h2>
             <p className="card-subtitle">
-              L'application intègre déjà plus de 75 histoires validées 100 % hors ligne. Ce panneau vous permet de générer des histoires supplémentaires via Mistral AI si vous le souhaitez.
+              L'application intègre déjà 84 histoires validées et disponibles hors ligne après mise en cache. Ce panneau vous permet de générer des histoires supplémentaires via Mistral AI si vous le souhaitez.
             </p>
             <MistralPanel state={state} profileId={state.profiles[0]?.id} />
           </div>
@@ -472,37 +473,39 @@ function LockPanel() {
   );
 }
 
-function MistralPanel({ state, profileId }: { state: AppState; profileId?: string }) {
+export function MistralPanel({ state, profileId }: { state: AppState; profileId?: string }) {
   const [keyInput, setKeyInput] = useState('');
   const [configured, setConfigured] = useState(hasDevMistralKey());
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [preview, setPreview] = useState<Story | null>(null);
+  const [selectedProfileId, setSelectedProfileId] = useState(profileId ?? state.profiles[0]?.id ?? '');
 
-  const profile = profileId ? state.profiles.find((p) => p.id === profileId) : undefined;
+  const profile = state.profiles.find((p) => p.id === selectedProfileId) ?? state.profiles[0];
 
   const generate = async () => {
     if (!profile) return;
     setBusy(true); setMsg(null); setPreview(null);
     try {
-      const allowed = allowedLexicon(state.wordStates, []);
-      const learned = WORDS_ALL.filter((w) => allowed.has(w.id)).map((w) => w.id);
+      const profileWords = wordStatesFor(state, profile.id);
+      const learnedIds = learnedWordIds(profileWords);
+      const learned = WORDS_ALL.filter((word) => learnedIds.has(word.id)).map((word) => word.id);
       const raw = await generateStoryWithMistral({
         allowedWords: learned.length ? learned : ['cat', 'dog', 'duck', 'fish'],
         childName: profile.name,
         passions: profile.passions,
-        theme: WORDS_ALL.find((w) => allowed.has(w.id))?.theme ?? 'farm',
+        theme: WORDS_ALL.find((word) => learnedIds.has(word.id))?.theme ?? 'farm',
       });
       const parsed = JSON.parse(raw) as { title: string; pages: { text: string; imageHint?: string; question?: { prompt: string; choices: string[]; answerIndex: number } }[] };
-      const allowed2 = allowedLexicon(state.wordStates, []);
-      allowed2.add(profile.name.toLowerCase().replace(/[^a-z'-]/g, ''));
+      const allowed2 = allowedLexicon(wordStatesFor(state, profile.id), []);
+      allowed2.add(normalizeToken(profile.name));
       const story: Story = {
         id: `mistral-${Date.now()}`,
         theme: 'custom',
         title: parsed.title ?? 'New story',
         pages: parsed.pages.map((p) => ({
           text: p.text,
-          svg: artFor(p.imageHint ?? 'foxy') && (p.imageHint ?? '').length < 30 && WORDS_ALL.some((w) => w.id === p.imageHint) ? WORDS_ALL.find((w) => w.id === p.imageHint)!.svg : 'foxy:happy',
+          svg: p.imageHint && WORDS_ALL.some((word) => word.id === p.imageHint) ? p.imageHint : 'foxy:happy',
           question: p.question ? { prompt: p.question.prompt, choices: p.question.choices, answerIndex: p.question.answerIndex } : undefined,
         })),
       };
@@ -522,6 +525,14 @@ function MistralPanel({ state, profileId }: { state: AppState; profileId?: strin
 
   return (
     <div className="mistral-panel">
+      {profile && (
+        <label className="field">
+          <span>Profil pour l’histoire</span>
+          <select value={profile.id} onChange={(event) => setSelectedProfileId(event.target.value)}>
+            {state.profiles.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        </label>
+      )}
       {!configured ? (
         <div className="field">
           <span>Clé API Mistral — mode développement local uniquement (en prod, utilisez la variable d'environnement du site)</span>
@@ -532,11 +543,11 @@ function MistralPanel({ state, profileId }: { state: AppState; profileId?: strin
         </div>
       ) : (
         <div className="key-row">
-          <span className="ok-badge">✅ Clé dev active (session uniquement) — sinon le proxy serveur est utilisé</span>
+          <span className="ok-badge">✅ Clé dev active (session uniquement) — utilisée si le proxy serveur est indisponible</span>
           <button className="danger-btn" onClick={() => { clearDevMistralKey(); setConfigured(false); setMsg(null); }}>Oublier la clé</button>
         </div>
       )}
-      {configured && profile && (
+      {profile && (
         <button className="big-btn" disabled={busy} onClick={generate}>
           {busy ? '⏳ Génération…' : `✨ Générer une histoire pour ${profile.name}`}
         </button>

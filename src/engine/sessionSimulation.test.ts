@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { buildSession, recordResult, newWordState, isSessionDoneToday } from './srs';
 import { ensureFragile } from './sessionFlow';
 import { pickNewWords, wordById, WORDS_ALL } from '../content/curriculum';
-import { appendHistory, ensureWordState, setWordState, defaultState } from '../store/store';
+import { appendHistory, ensureWordState, setWordState, defaultState, wordStatesFor } from '../store/store';
 import type { AppState, ChildProfile } from './types';
 
 describe('Simulation complète de sessions et progression SRS (E2E Logic)', () => {
@@ -49,10 +49,10 @@ describe('Simulation complète de sessions et progression SRS (E2E Logic)', () =
     // Simulation du déroulement de chaque mini-jeu avec réponse réussie
     for (const item of session) {
       if (item.wordId) {
-        state = ensureWordState(state, item.wordId);
-        const ws = state.wordStates[item.wordId];
+        state = ensureWordState(state, profile.id, item.wordId);
+        const ws = wordStatesFor(state, profile.id)[item.wordId];
         const updated = recordResult(ws, 'success', item.format as never, day1);
-        state = setWordState(state, item.wordId, updated);
+        state = setWordState(state, profile.id, item.wordId, updated);
       }
     }
 
@@ -67,9 +67,9 @@ describe('Simulation complète de sessions et progression SRS (E2E Logic)', () =
 
     // Vérifications fin de Jour 1
     expect(isSessionDoneToday(state.history[profile.id] ?? [], day1)).toBe(true);
-    expect(state.wordStates[wordA].stage).toBe('D1');
-    expect(state.wordStates[wordB].stage).toBe('D1');
-    expect(state.wordStates[wordA].dueAt).toBe('2026-11-02');
+    expect(wordStatesFor(state, profile.id)[wordA].stage).toBe('D1');
+    expect(wordStatesFor(state, profile.id)[wordB].stage).toBe('D1');
+    expect(wordStatesFor(state, profile.id)[wordA].dueAt).toBe('2026-11-02');
   });
 
   it('Jour 2 : rappel des mots à J+1, gestion d\'erreur et rétrogradation', () => {
@@ -83,22 +83,22 @@ describe('Simulation complète de sessions et progression SRS (E2E Logic)', () =
     const day2 = '2026-11-02';
 
     // Initialisation état Jour 1
-    state = ensureWordState(state, 'cat');
-    state = setWordState(state, 'cat', {
+    state = ensureWordState(state, profile.id, 'cat');
+    state = setWordState(state, profile.id, 'cat', {
       ...newWordState(day1),
       stage: 'D1',
       dueAt: day2,
     });
 
-    state = ensureWordState(state, 'dog');
-    state = setWordState(state, 'dog', {
+    state = ensureWordState(state, profile.id, 'dog');
+    state = setWordState(state, profile.id, 'dog', {
       ...newWordState(day1),
       stage: 'D1',
       dueAt: day2,
     });
 
     // Mots à réviser le Jour 2
-    const dueWords = Object.entries(state.wordStates)
+    const dueWords = Object.entries(wordStatesFor(state, profile.id))
       .filter(([, ws]) => ws.dueAt <= day2)
       .map(([id, ws]) => ({ id, state: ws }));
 
@@ -115,26 +115,26 @@ describe('Simulation complète de sessions et progression SRS (E2E Logic)', () =
     // Jeanne réussit 'cat' mais se trompe sur 'dog'
     for (const item of session) {
       if (item.wordId === 'cat') {
-        const ws = state.wordStates['cat'];
-        state = setWordState(state, 'cat', recordResult(ws, 'success', item.format as never, day2));
+        const ws = wordStatesFor(state, profile.id)['cat'];
+        state = setWordState(state, profile.id, 'cat', recordResult(ws, 'success', item.format as never, day2));
       } else if (item.wordId === 'dog') {
-        const ws = state.wordStates['dog'];
-        state = setWordState(state, 'dog', recordResult(ws, 'failure', item.format as never, day2));
+        const ws = wordStatesFor(state, profile.id)['dog'];
+        state = setWordState(state, profile.id, 'dog', recordResult(ws, 'failure', item.format as never, day2));
       } else if (item.wordId === 'sun') {
-        state = ensureWordState(state, 'sun');
-        const ws = state.wordStates['sun'];
-        state = setWordState(state, 'sun', recordResult(ws, 'success', item.format as never, day2));
+        state = ensureWordState(state, profile.id, 'sun');
+        const ws = wordStatesFor(state, profile.id)['sun'];
+        state = setWordState(state, profile.id, 'sun', recordResult(ws, 'success', item.format as never, day2));
       }
     }
 
     // 'cat' passe à D3 (intervalle 2 jours -> 2026-11-04)
-    expect(state.wordStates['cat'].stage).toBe('D3');
-    expect(state.wordStates['cat'].dueAt).toBe('2026-11-04');
+    expect(wordStatesFor(state, profile.id)['cat'].stage).toBe('D3');
+    expect(wordStatesFor(state, profile.id)['cat'].dueAt).toBe('2026-11-04');
 
     // 'dog' rétrograde à New, lapses = 1, à revoir le jour même ou dès la prochaine session
-    expect(state.wordStates['dog'].stage).toBe('New');
-    expect(state.wordStates['dog'].lapses).toBe(1);
-    expect(state.wordStates['dog'].dueAt).toBe(day2);
+    expect(wordStatesFor(state, profile.id)['dog'].stage).toBe('New');
+    expect(wordStatesFor(state, profile.id)['dog'].lapses).toBe(1);
+    expect(wordStatesFor(state, profile.id)['dog'].dueAt).toBe(day2);
 
     // 'dog' doit maintenant être détecté comme mot fragile pour la session suivante
     state = appendHistory(state, profile.id, {

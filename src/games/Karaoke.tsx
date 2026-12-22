@@ -8,8 +8,7 @@ import type { Song } from '../content/curriculum';
 export function Karaoke({ target, speech, onResult, song }: GameProps & { song?: Song }) {
   const [sung, setSung] = useState(false);
   const [line, setLine] = useState(0);
-  const clean = target.text.replace(/ down| up| around/g, '');
-  const lines = song?.lines ?? [`${clean}, ${clean}, ${clean}!`];
+  const lines = song?.lines ?? [`${target.text}, ${target.text}, ${target.text}!`];
 
   const replayLine = () => {
     speech.speak(lines[line]);

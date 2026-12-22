@@ -1,150 +1,64 @@
-# 🦊 Foxling — Document de suivi du projet
+# 🦊 Foxling — Suivi du projet
 
-Référence : cahier des charges « Foxling — Spécification produit & pédagogique » (fourni en entrée).
-Dernière mise à jour : Audit & perfectionnement UX/UI enfant, quizz & illustrations. Branche : `main`.
+Dernière mise à jour : **22 décembre 2026** · Branche : `main`.
 
-## Légende
+## Bilan fonctionnel
 
-- ✅ fait et vérifié · 🟡 fait mais à valider sur tablette réelle · ⬜ non fait
-
----
-
-## 1. Vision & règles de conception (§1, §3)
-
-| Critère | Statut | Où / commentaire |
+| Domaine | État | Preuve dans le projet |
 |---|---|---|
-| Interface enfant 100 % anglais, immersion totale | ✅ | Tous les textes enfant sont en anglais (`src/ui`, `src/games`) |
-| Zéro texte à lire pour le profil 4 ans | ✅ | `showWrittenWords=false` pour 4 ans, mot écrit affiché seulement pour 6 ans (`Home`, `ShowMe`, intro) |
-| ≤ 5 mots nouveaux / session (3 à 4 ans) | ✅ | `profileDefaults` + `pickNewWords` dans `Session.tsx` |
-| ≤ 8 cartes de révision / session | ✅ | `MAX_REVIEW_PER_SESSION=8` + test unitaire |
-| Feedback immédiat, positif, sans punition ; erreur → Foxy montre la réponse, l'enfant la touche | ✅ | `ShowMe`/`HideSeek`/`FeedFoxy` : état `revealed`, l'enfant doit toucher la bonne carte, puis le mot descend d'un cran (`recordResult` failure) |
-| Bouton réécoute audio universel (🔊) | ✅ | Composant `AudioPrompt` déployé sur tous les jeux et pages d'histoires |
-| Retours sonores Web Audio instantanés (SFX) | ✅ | Sons synthétisés légers (pop, carillon, rebond, fanfare de stickers, miam) dans `src/speech/sfx.ts` |
-| Typographie enfantine locale | ✅ | Police `Baloo 2` embarquée dans `public/fonts/`, mise en cache hors ligne dans le Service Worker |
-| Ergonomie paysage tablette zéro-scroll | ✅ | Layout split-screen responsive tablette paysage (sidebar Foxy gauche, options droite) |
-| Micro-animations affectives de Foxy | ✅ | Clignement doux des yeux, respiration, oreilles et queue frémissantes dans `Foxy.tsx` & `styles.css` |
-| Une session = une boucle complète (révision → nouveau → contexte) | ✅ | `buildSession` §5.3 + écran d'ouverture chanson et clôture sticker |
-| Pas de streaks / classements / nagging | ✅ | Clôture = Foxy dort ; aucun compteur de jours affiché à l'enfant |
-| Un seul élément actif à l'écran | ✅ | Un mini-jeu à la fois, pas d'animations décoratives pendant la question |
-| Cibles tactiles ≥ 2 cm | ✅ | `.option-card` ≥ 110–150 px, `.big-btn` ≥ 64 px de haut |
-| 3 clics au hasard d'affilée → Foxy « réexplique » | ✅ | `streakFails >= 3` dans `Session.tsx` → « Watch Foxy! » + réexplication vocale |
-| Interférence sémantique évitée | ✅ | `similarTo` (black/brown, sheep/goat) + `pickNewWords` bloque les voisins |
+| Anglais ludique pour les 4–6 ans | ✅ | Parcours enfant en anglais, Foxy, jeux courts et rituel du dodo |
+| Deux profils indépendants | ✅ | `wordStates`, historique, album et mots personnalisés indexés par `profileId` |
+| Migration des sauvegardes | ✅ | Format v2, attribution des anciennes données au profil actif, import JSON validé |
+| Curriculum | ✅ | 152 mots, 10 scènes de comptage, 10 chansons et 7 mini-jeux |
+| Histoires | ✅ | 84 histoires : 24 rédigées à la main + 60 générées localement |
+| Concordance images / mots | ✅ | 167 visuels dans `public/art-review.html`, identifiants SVG uniques et aucun fallback ferme silencieux |
+| Choix des histoires | ✅ | Lexique limité aux mots appris ou prévus dans la session, avec générateur de secours |
+| Déroulement d’une session | ✅ | Nouveau mot présenté avant le jeu, statistiques calculées avec le résultat courant |
+| Audio | ✅ | 831 textes au manifeste, 1 003 MP3, cache PWA, repli voix et arrêt des appels après 401/403 |
+| Accessibilité | ✅ | Cibles larges, clavier, focus visible, questions audio et `prefers-reduced-motion` |
+| Confidentialité | ✅ | Stockage local, aucun traceur, export/import et verrou parental salé |
 
-## 2. Programme & moteur SRS (§4, §5)
+## Corrections majeures de cet audit
 
-| Critère | Statut | Où / commentaire |
-|---|---|---|
-| Machine à états New→D1→D3→D7→D14→D30→Acquired | ✅ | `src/engine/srs.ts`, **chaque transition testée** (29 tests verts) |
-| Planification D1→D3→D7→D14→D30 (J+1, J+3, J+7, J+14, J+30) | ✅ | `schedule.ts` `dueAtFor`, test des écarts cumulés 1/3/7/14/30 |
-| Format de rappel dépend du stade (reconnaissance → production) | ✅ | `formatForStage` §5.2 + test |
-| Mot acquis = rappel réussi à J+30, puis exposition passive | ✅ | `Acquired` sort des files actives, reste autorisé dans les histoires |
-| Algorithme de session §5.3 (ordre, plafonds, révision intra-session) | ✅ | `buildSession` + tests d'ordre et de tri |
-| Modèle de données JSON local | ✅ | `store/store.ts` (localStorage), profils + wordStates + chunks + history |
-| Curriculum complet Niveaux 1–3 (152 mots, 18 thèmes) | ✅ | `WORDS` + `WORDS_LEVEL2` + `WORDS_LEVEL3` dans `src/content/curriculum.ts`, 100 % illustrés en SVG frontaux sans aucun fallback |
+- Séparation des progrès qui étaient auparavant partagés entre les deux enfants.
+- Correction du changement d’ordre des hooks React lors du déverrouillage parental.
+- Introduction des nouveaux mots déplacée **avant** leur première activité.
+- Correction des images des histoires générées qui retombait sur la scène de ferme.
+- Remplacement des phrases non naturelles (« a happy », « an eat », « a thankyou ») par des templates grammaticaux selon le type de mot.
+- Ajout de véritables scènes de 1 à 10 objets pour les histoires de nombres.
+- Refonte de Foxy et des pictogrammes ambigus : couleurs, météo, famille, pièces, politesse et animaux.
+- Suppression de la réussite automatique de `Say it!` lorsque la reconnaissance vocale est absente.
+- Réservation de `Simon Says` aux verbes et de `Feed Foxy` aux aliments ; chansons filtrées selon le mot révisé.
+- Correction du service worker pour ne plus transformer les API ou ressources absentes en page HTML.
+- Générateurs réparés : options CLI et chemins absolus respectés, 152 mots extraits, acteurs valides et identifiants d’histoires uniques lors des fusions.
+- Générateur IA parent utilisable via le proxy sans clé locale, avec choix du profil et distinction entre mots appris et mots-outils.
+- Normalisation des prénoms avec tiret, ponctuation des questions et suppression de l’article devant `rain` ; annulation d’une suppression sans changement d’onglet.
+- Mise à jour de Vite, Vitest, TypeScript et du plugin React : **0 vulnérabilité npm**.
 
-## 3. Session quotidienne (§6)
+## Vérifications effectuées
 
-| Critère | Statut | Où / commentaire |
-|---|---|---|
-| Ouverture 1 min (chanson ritualisée) | ✅ | Phase `open` : « Hello, hello! Let's play with Foxy! » |
-| Boucle révision → nouveaux → intra-session → histoire → clôture | ✅ | `Session.tsx` |
-| Clôture : rituel du coucher + berceuse + sticker | ✅ | Phase `end` : Foxy s'endort avec son bonnet de nuit et « Zzz » animés, berceuse boîte à musique (`playLullabySound`), message Voxtral et bouton bienveillant « 🌙 Good night, Foxy! » |
-| Verrou de session 1/jour (désactivable) | ✅ | `sessionLock` par profil + `sessionLockEnabled` global, `Home.tsx` bloque le bouton |
-| Défi hors-écran pour le parent (affiché en français, jamais à l'enfant) | ✅ | `.parent-tip` en fin de session + section dédiée dans l'espace parent |
-| Co-usage encouragé | ✅ | Idem |
-
-## 4. Mini-jeux (§7)
-
-| Jeu | Statut | Commentaire |
-|---|---|---|
-| Show me (2–4 choix) | ✅ | Reconnaissance, stades New→D3, vérification par identifiant strict |
-| Simon says (TPR) | ✅ | Foxy mime les verbes en action (jump, dance, turn, clap) |
-| Hide & seek | ✅ | Foxy coucou (`peekaboo-foxy`) surgit derrière l'objet cible découvert |
-| Feed Foxy | ✅ | L'aliment sélectionné s'envole vers la bouche de Foxy (`feed-fly`) + son crunch |
-| Say it! (ASR tolérant + fallback « écoute magique ») | ✅ | `asrAccepts` valide le phonème initial ; si pas d'ASR (iPad), validation après écoute, **jamais de refus dur** |
-| Karaoké | ✅ | Mots à trous chantés |
-| Histoire interactive (5–8 pages, question cliquable) | ✅ | 18 histoires manuelles + 60 histoires générées + générateur dynamique (`storyGen.ts`), « Touch-to-speak » sur les images, quizz vérifiés avec alternance des réponses |
-
-## 5. Contenu IA sous contraintes (§8)
-
-| Critère | Statut | Où / commentaire |
-|---|---|---|
-| Validateur programmatique liste blanche (Acquired/D30/D14 + mots du jour) | ✅ | `src/engine/lexicon.ts`, testé : un mot hors liste = histoire rejetée |
-| Histoires 5–8 pages, structure répétitive, phrase ≤ 6 mots | ✅ | Générateur local déterministe, 5 tests de conformité (liste blanche sur 20+ seeds) |
-| Grammaire naturelle sans erreurs d'articles | ✅ | Articles phonétiques `an` devant voyelles, pas d'article sur les indénombrables et pluriels (`milk`, `water`, `teeth`, `feet`, etc.) |
-| Quizz 100 % cohérents avec les illustrations | ✅ | Index de réponse calculé dynamiquement, alternance gauche/droite, zéro question bloquante |
-| Illustrations adaptées 4-6 ans | ✅ | 100 % des animaux de face (poney, éléphanteau, serpent, lion, etc.) mignons et immédiatement reconnaissables |
-| Prénom de l'enfant + passions dans les histoires | ✅ | Prénom injecté ({name}) dans banque + générateur ; passions transmises au prompt LLM |
-| 1 chanson par thème, figée | ✅ | 7 chansons (`SONGS`), karaoké ligne par ligne avec les mots du thème |
-| TTS navigateur MVP derrière `SpeechProvider` | ✅ | `BrowserSpeechProvider`, permutable (V2 voix LLM prête à brancher) |
-| Audio pré-généré + cache offline complet | ✅ | 831 fichiers MP3 haute qualité Mistral Voxtral (voix Sky UK) pré-générés dans `public/audio/`, servis et mis en cache offline par le Service Worker (zéro fallback robotique) |
-
-## 6. Espace parent en français (§9)
-
-| Critère | Statut | Où / commentaire |
-|---|---|---|
-| Tableau de bord : mots en cours, stades, taux de réussite, progression | ✅ | `ParentDashboard.tsx` |
-| Album d'autocollants visuel (Sticker Album) | ✅ | Grille de vignettes illustrées par mot appris avec badges d'étapes |
-| Sauvegarde & Restauration locale (JSON) | ✅ | Exportation et réimportation en 1 clic pour prévenir toute purge Safari |
-| Pavé numérique tactile sécurisé (Kid-proof) | ✅ | Saisie sans clavier OS virtuel sur l'écran de verrouillage parent |
-| Réglages : verrou, volume, voix, passions, mots personnalisés | ✅ | Mots personnalisés parent (texte + pictogramme), intégrés au curriculum de l'enfant (sessions + histoires) |
-| Défis quotidiens hors-écran | ✅ | Section dédiée + carte en fin de session enfant |
-| Aucune donnée ne quitte l'appareil | ✅ | 100 % localStorage |
-| Accès verrouillable sans BDD | ✅ | Écran code 4+ chiffres, hash SHA-256 salé 20k itérations en localStorage + Basic Auth Netlify optionnel — `docs/SECURITE.md` |
-
-## 7. Architecture & PWA (§10)
-
-| Critère | Statut | Où / commentaire |
-|---|---|---|
-| PWA React + Vite + TypeScript | ✅ | `package.json`, build OK (61 kB gzip) |
-| Structure `/engine /games /content /speech /parent /store` | ✅ | Respectée |
-| Installable tablette, offline complet | ✅ | `manifest.webmanifest`, `sw.js`, icônes (any/maskable/apple-touch) |
-| Déployable gratuitement (Netlify/Vercel) | ✅ | `netlify.toml` + `vercel.json` prêts (fallback SPA, no-cache SW, cache immutable) — voir `docs/DEPLOIEMENT.md` |
-| Assets SVG cohérents, 1 couleur par thème | ✅ | 83 SVG validés, `THEME_COLORS` |
-| Évolutif vers Capacitor | ✅ | PWA pure, aucun code natif |
-
-## 8. Jalons du plan de construction (§11)
-
-| Jalon | Statut | Critère d'acceptation | État |
-|---|---|---|---|
-| **M0** Socle PWA, profils 4/6 ans, navigation, sons, accueil | ✅ | Un enfant démarre une session en autonomie | OK (testé par l'utilisateur) |
-| **M1** Moteur SRS + tests + « Show me » | ✅ | JSON d'état suit la machine à états, 100 % tests verts | 29/29 ✅ |
-| **M2** Nouveaux mots + Simon says + Feed Foxy | ✅ | Session complète sans texte à lire | OK |
-| **M3** Histoires interactives + validateur de lexique + cache offline | ✅ | Histoire = uniquement mots autorisés (test automatisé) | OK |
-| **M4** Say it! (ASR + fallback), karaoké, Hide & seek | 🟡 | Production orale testée **sur tablette réelle** | Code prêt, **validation terrain à faire** |
-| **M5** Espace parent, stats, réglages, verrou | ✅ | Parent lit la progression en français | OK |
-
-## 9. Risques & garde-fous (§12)
-
-| Risque | Garde-fou | Statut |
-|---|---|---|
-| Temps d'écran excessif | Sessions courtes + verrou + pas de boucle infinie | ✅ |
-| ASR frustrant | Validation tolérante, jamais de refus dur, fallback écoute magique | ✅ |
-| Contenu IA dérivant | Liste blanche programmatique, échec = régénération | ✅ (validateur) / ⬜ (pipeline de régénération LLM) |
-| Clics au hasard (4 ans) | 2 choix au début, réponse suivie de l'audio, réexplication après 3 échecs | ✅ |
-| Perte d'envie | Foxy attachant, zéro pression, histoires personnalisées hebdo | 🟡 (personnalisation ⬜) |
-
----
-
-## Ce qu'il reste à faire (par ordre de priorité)
-
-1. **Validation terrain sur tablette réelle** : tester l'installation PWA ("Ajouter à l'écran d'accueil"), le mode hors ligne avion et le mini-jeu « Say it! ».
-2. **Observation du rituel du dodo avec les enfants (4 ans et 6 ans)** : valider l'appropriation affective de Foxy et l'arrêt serein de la session sans frustration.
-3. **Pistes d'évolution futures** : étoile rebondissante en karaoké, enregistrement vocal personnalisé par les parents.
-
-## Docs
-
-- [docs/GENERATION_CONTENU.md](GENERATION_CONTENU.md) — procédure de génération Mistral Voxtral & histoires
-- [docs/SECURITE.md](SECURITE.md) — verrouillage d'accès sans base de données
-- [docs/CONFIG_NETLIFY.md](CONFIG_NETLIFY.md) — configuration pas à pas Netlify (site, env vars, build `npm run build`)
-- [docs/DEPLOIEMENT.md](DEPLOIEMENT.md) — Netlify/Vercel + clé API côté serveur
-
-## Commandes utiles
-
-```bash
-npm install
-npm run dev     # serveur de dev local
-npm test        # 57 tests : moteur SRS + simulation E2E + lexique + quizz & images
-npm run build   # production → dist/
-node scripts/check-quizzes.mjs  # audit automatisé des quizz et illustrations (152 mots)
+```text
+npm test                90/90 tests dans 15 fichiers
+npm run build           typage TypeScript + build Vite 8.4.5 réussis
+npm run audit:content   152 mots, 100 pages rédigées à la main, 60 histoires générées, 10 comptes validés
+npm audit               0 vulnérabilité
 ```
+
+Revue visuelle rasterisée des illustrations et parcours Chromium en **1024 × 768** :
+
+- création de deux profils ;
+- introduction de `cat`, `dog`, `duck` avant les jeux ;
+- session et histoire jusqu’au rituel du dodo ;
+- vérification des trois mots chez Léa et de zéro mot chez Noé ;
+- statistiques parent par profil ;
+- activation du PIN, rechargement et déverrouillage ;
+- génération parent simulée pour Noé sans clé locale, avec le bon profil et le lexique de secours ;
+- annulation puis confirmation d’une suppression de profil ;
+- **aucune erreur JavaScript ni erreur console** lors du parcours final sans clé TTS.
+
+## Limites et points à valider sur appareil réel
+
+- Le parcours automatisé utilise Chromium en format tablette ; les gestes tactiles, haut-parleurs et voix d’une tablette physique restent à valider.
+- Les nouveaux textes non pré-générés utilisent la voix du navigateur dans les jeux ; les pages d’histoire peuvent aussi appeler l’API TTS si elle est configurée. Seules les ressources déjà mises en cache sont garanties hors ligne.
+- Le générateur audio détecte 243 nouveaux prompts ou chants sans MP3. Leur synthèse payante n’a pas été lancée et le manifeste commité reste à 831 entrées.
+- Les anciens progrès v1 étaient communs : ils sont attribués au profil actif lors de la migration, car il est impossible de les répartir rétrospectivement entre les enfants.

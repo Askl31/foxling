@@ -20,6 +20,7 @@ interface SpeechRecognitionLike {
 }
 
 const getRecognitionCtor = (): (new () => SpeechRecognitionLike) | null => {
+  if (typeof window === 'undefined') return null;
   const w = window as unknown as Record<string, unknown>;
   const ctor = (w.SpeechRecognition ?? w.webkitSpeechRecognition) as (new () => SpeechRecognitionLike) | undefined;
   return ctor ?? null;
@@ -108,16 +109,49 @@ export class BrowserSpeechProvider implements SpeechProvider {
   }
 }
 
-/**
- * Tolérance ASR §8.3 : valide si le phonème initial (ou une sous-chaîne)
- * du mot attendu est détecté dans la transcription.
- */
+function words(value: string): string[] {
+  return value.toLowerCase().replace(/[^a-z]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+}
+
+function editDistance(a: string, b: string): number {
+  const previous = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i++) {
+    let diagonal = previous[0];
+    previous[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const saved = previous[j];
+      previous[j] = Math.min(
+        previous[j] + 1,
+        previous[j - 1] + 1,
+        diagonal + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+      diagonal = saved;
+    }
+  }
+  return previous[b.length];
+}
+
 export function asrAccepts(expected: string, transcript: string | null): boolean {
   if (!transcript) return false;
-  const exp = expected.toLowerCase().replace(/[^a-z]/g, '');
-  const got = transcript.toLowerCase();
-  if (!exp) return true;
-  if (got.includes(exp)) return true;
-  const head = exp.slice(0, 2);
-  return head.length > 0 && got.replace(/[^a-z]/g, '').includes(head);
+  const expectedWords = words(expected);
+  const transcriptWords = words(transcript);
+  const expectedText = expectedWords.join(' ');
+  const transcriptText = transcriptWords.join(' ');
+  if (!expectedText) return true;
+  if (transcriptText.includes(expectedText)) return true;
+
+  if (expectedWords.length > 1) {
+    const ignored = new Set(['i', 'you', 'my', 'your', 'the', 'a', 'an', 'down', 'up', 'around']);
+    const content = expectedWords.filter((word) => !ignored.has(word));
+    return content.length > 0 && content.every((word) => transcriptWords.some((candidate) =>
+      candidate === word || (word.length >= 5 && editDistance(candidate, word) <= 1),
+    ));
+  }
+
+  const expectedWord = expectedWords[0];
+  if (expectedWord.length <= 3) return false;
+  const tolerance = expectedWord.length >= 7 ? 2 : 1;
+  return transcriptWords.some((candidate) =>
+    Math.abs(candidate.length - expectedWord.length) <= tolerance && editDistance(candidate, expectedWord) <= tolerance,
+  );
 }

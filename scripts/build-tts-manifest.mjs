@@ -6,13 +6,15 @@
  *  - chaque ligne de chanson
  *  - toutes les répliques fixes de Foxy (encouragements, consignes, erreurs, rituels)
  *
- * Résultat : 100 % de couverture offline avec voix IA Voxtral, zéro fallback robotique.
+ * Résultat : conserve les entrées existantes et ajoute les consignes actuelles.
+ * Les MP3 manquants sont à générer avec scripts/generate-audio.mjs.
  *
- * Usage : node scripts/build-tts-manifest.mjs
+ * Usage : node scripts/build-tts-manifest.mjs [--dry-run] [--out chemin]
  */
-import { writeFileSync, readFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, readFileSync, mkdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { parseOptions, parseWords } from './story-utils.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -24,17 +26,13 @@ export function slugify(text) {
 }
 
 const curriculum = readFileSync(join(root, 'src/content/curriculum.ts'), 'utf-8');
-// Capture w, w2, w3 avec gestion des guillemets simples ET doubles (ex: "What's this?")
-const words = [...curriculum.matchAll(/w[23]?\('([^']+)',\s*(?:"([^"]+)"|'([^']+)')/g)].map((m) => ({
-  id: m[1],
-  text: m[2] || m[3],
-}));
+const words = parseWords(curriculum);
 
-// extraction des chansons depuis le bloc SONGS
 const songsBlock = curriculum.slice(curriculum.indexOf('export const SONGS'));
-const songEntries = [...songsBlock.matchAll(/id: '([^']+)',[\s\S]*?lines: \[([\s\S]*?)\],/g)].map((m) => ({
+const songEntries = [...songsBlock.matchAll(/id: '([^']+)',[\s\S]*?theme: '([^']+)',[\s\S]*?lines: \[([\s\S]*?)\],/g)].map((m) => ({
   id: m[1],
-  lines: [...m[2].matchAll(/'((?:[^'\\]|\\.)*)'/g)].map((l) => l[1].replace(/\\'/g, "'")),
+  theme: m[2],
+  lines: [...m[3].matchAll(/'((?:[^'\\]|\\.)*)'/g)].map((l) => l[1].replace(/\\'/g, "'")),
 }));
 
 const FIXED_PHRASES = [
@@ -74,6 +72,18 @@ const FIXED_PHRASES = [
 
 const entries = [];
 const seenSlugs = new Set();
+const currentManifestPath = join(root, 'public/audio/manifest.json');
+let currentManifest = { entries: [], voice: 'voxtral-mini-tts-3-0' };
+try {
+  currentManifest = JSON.parse(readFileSync(currentManifestPath, 'utf-8'));
+} catch {
+  currentManifest = { entries: [], voice: 'voxtral-mini-tts-3-0' };
+}
+for (const entry of currentManifest.entries ?? []) {
+  if (typeof entry.slug !== 'string' || typeof entry.text !== 'string' || seenSlugs.has(entry.slug)) continue;
+  seenSlugs.add(entry.slug);
+  entries.push(entry);
+}
 
 function getTtsInput(text) {
   // Contourne les faux positifs de modération Mistral AI (HTTP 403 sur "black", "white", "daddy" isolés)
@@ -99,15 +109,41 @@ function addEntry(text, kind) {
 
 const clean = (t) => t.replace(/ down| up| around/g, '');
 
+function showMePrompt(word) {
+  const c = clean(word.text);
+  if (word.kind === 'verb') return `Show me: ${word.text}!`;
+  if (word.kind === 'chunk') return `Listen and choose: ${word.text}`;
+  if (word.kind === 'adjective' || word.kind === 'color') return `Find the ${c} one!`;
+  if (word.kind === 'number') return `Find ${c}!`;
+  return `Show me the ${c}!`;
+}
+
+function hideSeekPrompt(word) {
+  const c = clean(word.text);
+  if (word.kind === 'verb') return `Find: ${word.text}!`;
+  if (word.kind === 'chunk') return `Listen and find: ${word.text}`;
+  if (word.kind === 'adjective' || word.kind === 'color') return `Where is the ${c} one? Find it!`;
+  if (word.kind === 'number') return `Where is ${c}? Find it!`;
+  return `Where is the ${c}? Find it!`;
+}
+
+function feedFoxyPrompt(word) {
+  const c = clean(word.text);
+  return ['milk', 'water', 'juice'].includes(word.id) ? `Give Foxy the ${c}!` : `Feed Foxy the ${c}!`;
+}
+
 for (const w of words) {
   const c = clean(w.text);
-  // Mot isolé (carte de présentation, prononciation de base)
   addEntry(w.text, 'word');
-  // Prompts des mini-jeux
   addEntry(`Show me the ${c}!`, 'prompt-show-me');
   addEntry(`Where is the ${c}? Find it!`, 'prompt-hide-seek');
   addEntry(`Simon says: ${w.text}!`, 'prompt-simon-says');
   addEntry(`Feed Foxy the ${c}!`, 'prompt-feed-foxy');
+  addEntry(showMePrompt(w), 'prompt-show-me');
+  addEntry(hideSeekPrompt(w), 'prompt-hide-seek');
+  addEntry(feedFoxyPrompt(w), 'prompt-feed-foxy');
+  const hasSong = songEntries.some((song) => song.theme === w.theme && song.lines.some((line) => line.toLowerCase().includes(w.text.toLowerCase())));
+  if (!hasSong) addEntry(`${w.text}, ${w.text}, ${w.text}!`, 'chant');
 }
 
 for (const s of songEntries) {
@@ -120,8 +156,14 @@ for (const f of FIXED_PHRASES) {
   addEntry(f, 'fixed');
 }
 
-mkdirSync(join(root, 'public/audio'), { recursive: true });
-const manifest = { generatedAt: new Date().toISOString(), voice: 'voxtral-mini-tts-3-0', count: entries.length, entries };
-writeFileSync(join(root, 'public/audio/manifest.json'), JSON.stringify(manifest, null, 2));
-console.log(`✅ ${entries.length} entrées TTS → public/audio/manifest.json`);
+const options = parseOptions(process.argv.slice(2));
+if (typeof options.out === 'boolean') throw new Error('--out attend un chemin');
+const out = resolve(root, String(options.out ?? 'public/audio/manifest.json'));
+const missing = entries.filter((entry) => !existsSync(join(root, 'public/audio', `${entry.slug}.mp3`)));
+const manifest = { generatedAt: new Date().toISOString(), voice: currentManifest.voice ?? 'voxtral-mini-tts-3-0', count: entries.length, entries };
+if (options['dry-run'] !== true) {
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(out, JSON.stringify(manifest, null, 2));
+}
+console.log(`✅ ${entries.length} entrées TTS (${entries.length - missing.length} MP3 présents, ${missing.length} à générer)${options['dry-run'] === true ? ' — simulation' : ` → ${out}`}`);
 console.log(`   mots=${words.length}, chansons=${songEntries.length}, phrases fixes=${FIXED_PHRASES.length}`);

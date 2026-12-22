@@ -1,6 +1,6 @@
 /**
- * Couche audio : sert les MP3 pré-générés (public/audio/<slug>.mp3, mis en cache
- * par le service worker → 100 % offline) avec fallback TTS navigateur.
+ * Couche audio : sert les MP3 pré-générés (public/audio/<slug>.mp3), que le
+ * service worker met en cache lors de leur consultation, avec fallback TTS navigateur.
  * Les phrases dynamiques (histoires avec prénom) peuvent être générées à la
  * volée via le proxy /api/tts puis mises en cache dans CacheStorage.
  */
@@ -65,6 +65,7 @@ export function hasCachedAudio(text: string): Promise<boolean> {
 
 let currentAudio: HTMLAudioElement | null = null;
 let currentPlayId = 0;
+let dynamicTtsBlockedUntil = 0;
 
 /**
  * Joue un texte : MP3 pré-généré si disponible, sinon TTS navigateur (fallback).
@@ -75,8 +76,8 @@ export async function playAudio(
   fallbackSpeak: (t: string) => Promise<void> | void,
   rate = 1.0,
 ): Promise<void> {
-  const playId = ++currentPlayId;
   stopAudio();
+  const playId = ++currentPlayId;
   const slug = await resolveSlug(text);
   if (playId !== currentPlayId) {
     // Another speak request arrived while resolving slug -> cancel to avoid double-talk / echo
@@ -109,6 +110,7 @@ export async function playAudio(
 }
 
 export function stopAudio(): void {
+  currentPlayId++;
   if (currentAudio) {
     try {
       currentAudio.pause();
@@ -140,12 +142,19 @@ export async function fetchAndCacheAudio(text: string): Promise<string | null> {
     if (preSlug) {
       return url;
     }
+    if (Date.now() < dynamicTtsBlockedUntil) return null;
     const res = await fetch('/api/tts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text }),
     });
-    if (!res.ok) return null;
+    if (!res.ok || res.status === 204) {
+      if (res.status === 401 || res.status === 403) dynamicTtsBlockedUntil = Date.now() + 5 * 60 * 1000;
+      if (res.status >= 500) dynamicTtsBlockedUntil = Date.now() + 30 * 1000;
+      return null;
+    }
+    const contentType = res.headers.get('content-type') ?? '';
+    if (!contentType.startsWith('audio/')) return null;
     const blob = await res.blob();
     if ('caches' in window) {
       const cache = await caches.open('foxling-tts-v2');

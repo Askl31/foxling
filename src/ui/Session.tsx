@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { buildSession, recordResult, ensureFragile, type SessionItem } from '../engine/sessionFlow';
+import { buildSession, recordResult, ensureFragile, advanceSessionStats, type SessionItem } from '../engine/sessionFlow';
 import { WORDS_ALL, wordById, pickNewWords, SONGS } from '../content/curriculum';
-import { storyOfTheDay, withChildName as withName } from '../content/generatedLoader';
-import { customWordsFor } from '../store/store';
+import { storyForProfile, withChildName as withName } from '../content/generatedLoader';
+import { customWordsFor, wordStatesFor } from '../store/store';
 import { toISODate } from '../engine/schedule';
 import { ShowMe, newWordsIntro } from '../games/ShowMe';
 import { SimonSays } from '../games/SimonSays';
@@ -18,12 +18,17 @@ import type { AppState, ChildProfile, Word } from '../engine/types';
 import type { SpeechProvider } from '../speech/speech';
 
 function shuffle<T>(arr: T[]): T[] {
-  return [...arr].sort(() => Math.random() - 0.5);
+  const result = [...arr];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
 }
 
 function distractors(target: Word, count: number, pool: Word[]): Word[] {
-  const sameTheme = pool.filter((w) => w.theme === target.theme && w.id !== target.id);
-  const others = pool.filter((w) => w.theme !== target.theme && w.id !== target.id);
+  const sameTheme = pool.filter((word) => word.theme === target.theme && word.id !== target.id);
+  const others = pool.filter((word) => word.theme !== target.theme && word.id !== target.id);
   return shuffle([...sameTheme, ...others]).slice(0, count - 1);
 }
 
@@ -46,84 +51,77 @@ export function Session({
   const [stats, setStats] = useState({ reviewed: 0, correct: 0, newWords: 0 });
   const [phase, setPhase] = useState<'open' | 'intro' | 'play' | 'end'>('open');
   const [introNew, setIntroNew] = useState<Word | null>(null);
-  const [streakFails, setStreakFails] = useState(0);
+  const [introIndex, setIntroIndex] = useState(-1);
   const startedAt = useMemo(() => Date.now(), []);
-
-  useEffect(() => {
-    speech.speak("Hello, hello! Let's play with Foxy!");
-  }, []);
-
-  useEffect(() => {
-    if (phase === 'end') {
-      const lullabyTimer = setTimeout(() => {
-        playLullabySound();
-      }, 700);
-      const voiceTimer = setTimeout(() => {
-        speech.speak("Foxy is going to sleep now. See you soon!");
-      }, 1500);
-      return () => {
-        clearTimeout(lullabyTimer);
-        clearTimeout(voiceTimer);
-      };
-    }
-  }, [phase, speech]);
-
   const customs = customWordsFor(state, profile.id);
   const pool = [...WORDS_ALL, ...customs] as typeof WORDS_ALL;
+  const profileWordStates = wordStatesFor(state, profile.id);
+  const current = items[index];
 
   useEffect(() => {
-    const dueWords = Object.entries(state.wordStates)
-      .filter(([, ws]) => ws.dueAt <= today)
-      .map(([id, ws]) => ({ id, state: ws }));
-    const knownIds = new Set(Object.keys(state.wordStates));
-    const candidates = pool.filter((w) => !knownIds.has(w.id)).map((w) => w.id);
+    void speech.speak("Hello, hello! Let's play with Foxy!");
+    return () => speech.stop();
+  }, [speech]);
+
+  useEffect(() => {
+    if (phase !== 'end') return;
+    const lullabyTimer = setTimeout(() => playLullabySound(), 700);
+    const voiceTimer = setTimeout(() => void speech.speak('Foxy is going to sleep now. See you soon!'), 1500);
+    return () => {
+      clearTimeout(lullabyTimer);
+      clearTimeout(voiceTimer);
+    };
+  }, [phase, speech]);
+
+  useEffect(() => {
+    const dueWords = Object.entries(profileWordStates)
+      .filter(([, wordState]) => wordState.dueAt <= today)
+      .map(([id, wordState]) => ({ id, state: wordState }));
+    const knownIds = new Set(Object.keys(profileWordStates));
+    const candidates = pool.filter((word) => !knownIds.has(word.id)).map((word) => word.id);
     const newWordIds = pickNewWords(candidates, [], profile.maxNewWords, pool);
     const fragile = ensureFragile(state, profile.id, today);
-    const session = buildSession({ dueWords, newWordIds, fragileWordId: fragile, todayISO: today });
-    setItems(session);
+    setItems(buildSession({ dueWords, newWordIds, fragileWordId: fragile, todayISO: today }));
   }, []);
 
-  const current = items[index];
+  useEffect(() => {
+    if (phase !== 'play' || current?.kind !== 'new' || !current.wordId || introIndex === index) return;
+    const word = wordById(current.wordId, customs);
+    if (!word) return;
+    setIntroNew(word);
+    setIntroIndex(index);
+    setPhase('intro');
+    void newWordsIntro(word, speech);
+  }, [phase, index, items, introIndex, speech]);
 
   const finishItem = (ok: boolean, item: SessionItem) => {
     let next = state;
     if (item.wordId) {
-      next = ensureWordState(next, item.wordId);
-      const ws = next.wordStates[item.wordId];
-      const updated = recordResult(ws, ok ? 'success' : 'failure', item.format as never, today);
-      next = setWordState(next, item.wordId, updated);
-      if (item.kind === 'new') next = { ...next };
+      next = ensureWordState(next, profile.id, item.wordId);
+      const wordState = wordStatesFor(next, profile.id)[item.wordId];
+      const updated = recordResult(wordState, ok ? 'success' : 'failure', item.format as never, today);
+      next = setWordState(next, profile.id, item.wordId, updated);
     }
     onChange(next);
-    const fails = ok ? 0 : streakFails + 1;
-    setStreakFails(fails);
-    if (fails >= 3) {
-      setStreakFails(0);
-    }
-    setStats((s) => ({
-      reviewed: s.reviewed + (item.kind === 'review' || item.kind === 'intra' ? 1 : 0),
-      correct: s.correct + (ok && (item.kind === 'review' || item.kind === 'intra') ? 1 : 0),
-      newWords: s.newWords + (item.kind === 'new' ? 1 : 0),
-    }));
+
+    const nextStats = advanceSessionStats(stats, item, ok);
+    setStats(nextStats);
 
     const nextIndex = index + 1;
-    if (item.kind === 'new' && item.wordId) {
-      const w = wordById(item.wordId);
-      if (w) {
-        setIndex(nextIndex);
-        setIntroNew(w);
-        setPhase('intro');
-        newWordsIntro(w, speech);
-        return;
-      }
-    }
     if (nextIndex >= items.length) {
       const durationSec = Math.round((Date.now() - startedAt) / 1000);
-      onChange(appendHistory(next, profile.id, { date: today, wordsReviewed: stats.reviewed + (item.kind === 'review' ? 1 : 0), correct: stats.correct, newWords: stats.newWords + (item.kind === 'new' ? 1 : 0), durationSec }));
+      onChange(appendHistory(next, profile.id, {
+        date: today,
+        wordsReviewed: nextStats.reviewed,
+        correct: nextStats.correct,
+        newWords: nextStats.newWords,
+        durationSec,
+      }));
       playStarSound();
       setPhase('end');
     } else {
       setIndex(nextIndex);
+      setPhase('play');
     }
   };
 
@@ -133,7 +131,11 @@ export function Session({
         <Foxy mood="happy" size={160} />
         <h2 className="instruction big">🎵 Hello, hello! 🎵</h2>
         <p className="sub">Let's play with Foxy!</p>
-        <button className="big-btn" onClick={() => { playTapSound(); setPhase('play'); }}>▶️ Let's go!</button>
+        <button className="big-btn" onClick={() => {
+          playTapSound();
+          void speech.speak("Let's go!");
+          setPhase('play');
+        }}>▶️ Let's go!</button>
       </div>
     );
   }
@@ -141,13 +143,21 @@ export function Session({
   if (phase === 'intro' && introNew) {
     return (
       <div className="screen center">
-        <Foxy mood="point" size={140} onClick={() => speech.speak(`${introNew.text}!`)} interactive />
+        <Foxy mood="point" size={140} onClick={() => void speech.speak(`${introNew.text}!`)} interactive />
         <h2 className="instruction">New word!</h2>
-        <button className="option-card big-card" onClick={() => { playTapSound(); speech.speak(`${introNew.text}!`); }}>
+        <button className="option-card big-card" onClick={() => {
+          playTapSound();
+          void speech.speak(`${introNew.text}!`);
+        }}>
           <span dangerouslySetInnerHTML={{ __html: introNew.svg }} className="word-art" style={{ width: 160, height: 160 }} />
           {profile.showWrittenWords && <span className="word-text">{introNew.text}</span>}
         </button>
-        <button className="big-btn" onClick={() => { playTapSound(); setPhase('play'); setIntroNew(null); }}>👍 Got it!</button>
+        <button className="big-btn" onClick={() => {
+          playTapSound();
+          speech.stop();
+          setPhase('play');
+          setIntroNew(null);
+        }}>👍 Got it!</button>
       </div>
     );
   }
@@ -170,9 +180,6 @@ export function Session({
           ))}
         </div>
         <p className="sub bedtime-sub">Foxy is sleeping now. See you tomorrow! 💤</p>
-        <div className="parent-tip">
-          <strong>Pour le parent :</strong> Le rituel du dodo signale la fin de session en douceur sans écran infini. Dites « Good night, Foxy ! » ensemble avant d'éteindre l'écran.
-        </div>
         <button className="big-btn bedtime-btn" onClick={() => { playTapSound(); onExit(); }}>
           🌙 Good night, Foxy!
         </button>
@@ -180,43 +187,62 @@ export function Session({
     );
   }
 
-  if (!current) return <div className="screen center"><Foxy mood="happy" /><button className="big-btn" onClick={onExit}>🏠 Home</button></div>;
+  if (!current) {
+    return <div className="screen center"><Foxy mood="happy" /><button className="big-btn" onClick={onExit}>🏠 Home</button></div>;
+  }
+
+  if (phase === 'play' && current.kind === 'new' && introIndex !== index) {
+    return <div className="screen center"><Foxy mood="happy" size={140} /><p className="sub">New word!</p></div>;
+  }
 
   if (current.kind === 'story') {
-    const story = withName(storyOfTheDay(profile.id, today), profile.name);
-    return <StoryView story={story} speech={speech} childName={profile.name} onDone={() => finishItem(true, current)} />;
+    const sessionWordIds = items.flatMap((item) => item.wordId ? [item.wordId] : []);
+    const story = withName(storyForProfile(state, profile.id, today, sessionWordIds, profile.name, profile.passions), profile.name);
+    return <StoryView story={story} speech={speech} childName={profile.name} onDone={() => finishItem(true, current)} showText={profile.showWrittenWords} />;
   }
 
   const word = current.wordId ? wordById(current.wordId, customs) : undefined;
-  if (!word) return <div className="screen center"><Foxy mood="happy" /><button className="big-btn" onClick={onExit}>🏠 Home</button></div>;
+  if (!word) {
+    return <div className="screen center"><Foxy mood="happy" /><button className="big-btn" onClick={onExit}>🏠 Home</button></div>;
+  }
 
-  const isNew = current.kind === 'new' || state.wordStates[current.wordId ?? '']?.stage === 'New';
+  const isNew = current.kind === 'new' || profileWordStates[current.wordId ?? '']?.stage === 'New';
   const nChoices = isNew ? 2 : 3;
-  const options = shuffle([word, ...distractors(word, Math.min(4, Math.max(2, nChoices)), pool)]);
+  const options = shuffle([word, ...distractors(word, nChoices, pool)]);
   const gameProps = { target: word, options, speech, showText: profile.showWrittenWords, onResult: (ok: boolean) => finishItem(ok, current) };
+  const isFood = word.edible === true && (current.format === 'show-me' || current.format === 'feed-foxy');
 
   let game;
-  const isFood = word.theme === 'food' && (current.format === 'show-me');
   switch (true) {
-    case isFood: game = <FeedFoxy {...gameProps} />; break;
-    case current.format === 'simon-says': game = <SimonSays {...gameProps} />; break;
-    case current.format === 'hide-seek': game = <HideSeek {...gameProps} />; break;
-    case current.format === 'say-it': game = <SayIt {...gameProps} />; break;
+    case isFood:
+      game = <FeedFoxy {...gameProps} />;
+      break;
+    case current.format === 'simon-says' && word.kind === 'verb':
+      game = <SimonSays {...gameProps} />;
+      break;
+    case current.format === 'hide-seek':
+      game = <HideSeek {...gameProps} />;
+      break;
+    case current.format === 'say-it':
+      game = <SayIt {...gameProps} />;
+      break;
     case current.format === 'karaoke': {
-      const song = SONGS.find((s) => s.theme === word.theme) ?? SONGS[0];
+      const song = SONGS.find((candidate) =>
+        candidate.theme === word.theme && candidate.lines.some((line) => line.toLowerCase().includes(word.text.toLowerCase())),
+      );
       game = <Karaoke {...gameProps} song={song} />;
       break;
     }
-    case current.format === 'feed-foxy': game = <FeedFoxy {...gameProps} />; break;
-    default: game = <ShowMe {...gameProps} />;
+    default:
+      game = <ShowMe {...gameProps} />;
   }
 
   return (
     <div className="session-wrap">
       <div className="session-header">
         <Foxy mood="happy" size={54} />
-        <div className="progress-dots">
-          {items.map((it, i) => (
+        <div className="progress-dots" aria-label={`Step ${index + 1} of ${items.length}`}>
+          {items.map((item, i) => (
             <span key={i} className={`dot ${i < index ? 'done' : ''} ${i === index ? 'current' : ''}`} />
           ))}
         </div>

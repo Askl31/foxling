@@ -1,22 +1,28 @@
 import { describe, it, expect } from 'vitest';
 import { STORY_BANK, storyBankFor, withChildName } from './storyBank';
 import { validateStory, allowedLexicon } from '../engine/lexicon';
-import { WORDS_ALL } from './curriculum';
+import { WORDS_ALL, wordById } from './curriculum';
 import type { AppState } from '../engine/types';
+import { defaultState } from '../store/store';
 
 const ALL_WORD_IDS = WORDS_ALL.map((w) => w.id);
 
 function stateAllKnown(): AppState {
-  const wordStates: AppState['wordStates'] = {};
-  for (const id of ALL_WORD_IDS) wordStates[id] = { stage: 'Acquired', dueAt: '2026-01-01', lapses: 0, lastFormat: null, timesSeen: 10, timesCorrect: 10, lastSeenAt: '2026-01-01' };
-  return { version: 1, profiles: [], activeProfileId: null, wordStates, chunkStates: {}, customWords: [], history: {}, settings: { volume: 1, voiceRate: 0.9, sessionLockEnabled: false } };
+  const profileStates: AppState['wordStates'][string] = {};
+  for (const id of ALL_WORD_IDS) profileStates[id] = { stage: 'Acquired', dueAt: '2026-01-01', lapses: 0, lastFormat: null, timesSeen: 10, timesCorrect: 10, lastSeenAt: '2026-01-01' };
+  return {
+    ...defaultState(),
+    activeProfileId: 'test',
+    wordStates: { test: profileStates },
+    chunkStates: { test: {} },
+  };
 }
 
 describe('banque d\'histoires pré-générées (offline, zéro LLM)', () => {
-  it('contient au moins 16 histoires couvrant les 12 thèmes', () => {
-    expect(STORY_BANK.length).toBeGreaterThanOrEqual(16);
+  it('contient au moins 24 histoires couvrant tous les thèmes pédagogiques', () => {
+    expect(STORY_BANK.length).toBeGreaterThanOrEqual(24);
     const themes = new Set(STORY_BANK.map((s) => s.theme));
-    for (const t of ['farm', 'colors', 'numbers', 'body', 'actions', 'food', 'family', 'home', 'toys', 'nature', 'politeness', 'emotions', 'vehicles', 'wild']) {
+    for (const t of ['farm', 'colors', 'numbers', 'body', 'actions', 'food', 'family', 'clothes', 'home', 'toys', 'nature', 'politeness', 'emotions', 'daily', 'adjectives', 'questions', 'vehicles', 'wild']) {
       expect(themes.has(t), t).toBe(true);
     }
   });
@@ -25,7 +31,7 @@ describe('banque d\'histoires pré-générées (offline, zéro LLM)', () => {
     const st = stateAllKnown();
     for (const story of STORY_BANK) {
       const named = withChildName(story, 'Test');
-      const allowed = allowedLexicon(st.wordStates, []);
+      const allowed = allowedLexicon(st.wordStates.test, []);
       allowed.add('test');
       const v = validateStory(named, allowed);
       expect(v, `${story.id}: mots hors liste ${v.join(',')}`).toEqual([]);
@@ -65,7 +71,7 @@ describe('banque d\'histoires pré-générées (offline, zéro LLM)', () => {
           if (q.answerIndex === 0) index0Count++;
           if (q.answerIndex === 1) index1Count++;
           const target = q.choices[q.answerIndex];
-          const cleanTarget = target.toLowerCase().replace(/^(a|an|the)\s+/, '');
+          const cleanTarget = (wordById(target)?.text ?? target).toLowerCase().replace(/^(a|an|the)\s+/, '');
           const cleanText = p.text.toLowerCase();
           const found = cleanText.includes(cleanTarget) || cleanTarget === 'yes' || cleanTarget === 'no';
           expect(found, `${story.id}: réponse attendue "${target}" non trouvée dans "${p.text}"`).toBe(true);
@@ -93,17 +99,17 @@ describe('banque d\'histoires pré-générées (offline, zéro LLM)', () => {
   });
 });
 
-import { GENERATED_STORIES, ALL_STORIES, storyOfTheDay } from './generatedLoader';
+import { GENERATED_STORIES, ALL_STORIES, storyOfTheDay, storyForProfile } from './generatedLoader';
 
 describe('banque générée commitée (generated-stories.json)', () => {
   it('contient au moins 50 histoires pré-générées', () => {
     expect(GENERATED_STORIES.length).toBeGreaterThanOrEqual(50);
-    expect(ALL_STORIES.length).toBeGreaterThanOrEqual(60);
+    expect(ALL_STORIES.length).toBeGreaterThanOrEqual(80);
   });
 
   it('chaque histoire générée respecte la liste blanche (mots curriculum + stopwords + Foxy)', () => {
     const st = stateAllKnown();
-    const allowed = allowedLexicon(st.wordStates, []);
+    const allowed = allowedLexicon(st.wordStates.test, []);
     allowed.add('foxy'); allowed.add('name');
     for (const story of GENERATED_STORIES) {
       const v = validateStory(story, allowed);
@@ -119,5 +125,44 @@ describe('banque générée commitée (generated-stories.json)', () => {
     const named = withChildName(withPlaceholder, 'Léa');
     expect(named.pages.some((p) => p.text.includes('Léa'))).toBe(true);
     expect(named.pages.every((p) => !p.text.includes('{name}'))).toBe(true);
+  });
+});
+
+describe('histoire adaptée aux acquis de chaque enfant', () => {
+  it('ne sélectionne que du vocabulaire appris ou prévu dans la session', () => {
+    const state = stateAllKnown();
+    state.wordStates = {
+      limited: {
+        cat: { ...state.wordStates.test.cat, stage: 'D14' },
+        dog: { ...state.wordStates.test.dog, stage: 'D14' },
+        duck: { ...state.wordStates.test.duck, stage: 'D14' },
+      },
+    };
+    const story = storyForProfile(state, 'limited', '2026-11-05', [], 'Tom');
+    const named = withChildName(story, 'Tom');
+    const allowed = allowedLexicon(state.wordStates.limited, []);
+    allowed.add('tom');
+    expect(validateStory(named, allowed)).toEqual([]);
+  });
+
+  it('utilise les mots du jour quand la banque ne contient pas encore d’histoire compatible', () => {
+    const state = defaultState();
+    const story = storyForProfile(state, 'new-child', '2026-11-05', ['cat', 'dog', 'duck'], 'Tom');
+    const named = withChildName(story, 'Tom');
+    const allowed = allowedLexicon({}, ['cat', 'dog', 'duck']);
+    allowed.add('tom');
+    expect(validateStory(named, allowed)).toEqual([]);
+  });
+
+  it('ne mélange jamais les acquis de deux profils', () => {
+    const state = stateAllKnown();
+    state.wordStates = {
+      a: { cat: { ...state.wordStates.test.cat, stage: 'Acquired' } },
+      b: { dog: { ...state.wordStates.test.dog, stage: 'Acquired' } },
+    };
+    const storyA = withChildName(storyForProfile(state, 'a', '2026-11-05', [], 'Tom'), 'Tom');
+    const allowedA = allowedLexicon(state.wordStates.a, []);
+    allowedA.add('tom');
+    expect(validateStory(storyA, allowedA)).toEqual([]);
   });
 });

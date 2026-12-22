@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Génère tous les fichiers audio TTS (Voxtral) listés dans public/audio/manifest.json
- * et les écrit dans public/audio/<slug>.mp3, prêts à être servis et mis en cache
- * par le service worker (100 % offline ensuite).
+ * Génère les fichiers audio TTS (Voxtral) listés dans public/audio/manifest.json
+ * et les écrit dans public/audio/<slug>.mp3. Les fichiers déjà présents sont ignorés
+ * sauf avec --force. Le service worker met en cache les ressources consultées.
  *
  * La clé se lit UNIQUEMENT depuis l'environnement :
  *   MISTRAL_API_KEY=sk-... node scripts/generate-audio.mjs [--limit 50] [--force]
  *
- * Coût indicatif : ~13 $ / 1M caractères. Les 332 entrées ≈ 7 000 caractères ≈ 0,0001 $.
+ * La facturation dépend des textes, de la voix et des tarifs du compte : commencer avec --limit.
  */
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

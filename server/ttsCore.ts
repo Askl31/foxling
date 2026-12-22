@@ -13,7 +13,7 @@ export interface TtsEnv {
 export async function handleTtsRequest(request: Request, env: TtsEnv): Promise<Response> {
   if (request.method !== 'POST') return new Response('Méthode non autorisée', { status: 405 });
   const key = env.MISTRAL_API_KEY;
-  if (!key) return new Response(JSON.stringify({ error: 'MISTRAL_API_KEY non configurée côté serveur.' }), { status: 500 });
+  if (!key) return new Response(null, { status: 204 });
   let body: unknown;
   try { body = await request.json(); } catch { return new Response(JSON.stringify({ error: 'JSON invalide' }), { status: 400 }); }
   const rawText = typeof body === 'object' && body !== null && 'text' in body ? body.text : undefined;
@@ -32,7 +32,8 @@ export async function handleTtsRequest(request: Request, env: TtsEnv): Promise<R
     });
     if (!res.ok) {
       const err = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
-      return new Response(JSON.stringify({ error: `API Mistral: HTTP ${res.status} ${err?.error?.message ?? ''}`.trim() }), { status: 502 });
+      const status = res.status === 401 || res.status === 403 ? res.status : 502;
+      return new Response(JSON.stringify({ error: `API Mistral: HTTP ${res.status} ${err?.error?.message ?? ''}`.trim() }), { status });
     }
     const rawBuf = await res.arrayBuffer();
     const str = new TextDecoder().decode(rawBuf.slice(0, 30));

@@ -1,13 +1,7 @@
-import { allowedLexicon, validateStory, storyWordCount } from '../engine/lexicon';
+import { allowedLexicon, validateStory, storyWordCount, normalizeToken } from '../engine/lexicon';
 import { wordArt } from './art';
 import { wordById, WORDS_ALL } from './curriculum';
-import type { AppState, Story, StoryPage, WordState } from '../engine/types';
-
-/**
- * Générateur d'histoires contraintes (§8.1) — version locale déterministe.
- * Structure répétitive type « Brown Bear » : Foxy voit X. What does Foxy see? He sees Y…
- * Pipeline : génération → validation par liste blanche → régénération si invalide.
- */
+import type { AppState, Story, StoryPage, Word } from '../engine/types';
 
 interface GenParams {
   state: AppState;
@@ -21,44 +15,50 @@ interface GenParams {
 function mulberry32(seed: number) {
   let a = seed >>> 0;
   return () => {
-    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
 
-const UNCOUNTABLE_OR_PLURAL = new Set([
+const NO_ARTICLE = new Set([
   'hair', 'teeth', 'feet', 'eyes', 'ears', 'arms', 'hands', 'legs',
-  'water', 'milk', 'bread', 'cheese', 'juice', 'blocks', 'shoes', 'socks', 'sheep',
-  'red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink', 'black', 'white', 'brown',
-  'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
+  'water', 'milk', 'bread', 'cheese', 'juice', 'blocks', 'shoes', 'socks', 'rain',
 ]);
 
-function artNoun(id: string): string {
-  if (UNCOUNTABLE_OR_PLURAL.has(id)) return id;
-  if (/^[aeiou]/i.test(id)) return `an ${id}`;
-  return `a ${id}`;
+function artNoun(word: Word): string {
+  if (NO_ARTICLE.has(word.id)) return word.text;
+  return `${/^[aeiou]/i.test(word.text) ? 'an' : 'a'} ${word.text}`;
+}
+
+function fallbackStory(params: GenParams): Story {
+  return {
+    id: `gen-fallback-${params.seed ?? Date.now()}`,
+    theme: 'farm',
+    title: `Hi, ${params.childName}!`,
+    pages: [
+      { text: `Hi, ${params.childName}!`, svg: 'hello' },
+      { text: `Bye bye, ${params.childName}!`, svg: 'foxy:happy' },
+    ],
+  };
 }
 
 export function generateStory(params: GenParams, attempt = 0): Story {
-  if (attempt > 12) {
-    return {
-      id: `gen-fallback-${params.seed ?? Date.now()}`,
-      theme: 'farm',
-      title: `${params.childName} is happy`,
-      pages: [{ text: `${params.childName} is happy. Goodbye!`, svg: 'foxy:happy' }],
-    };
-  }
+  if (attempt > 12) return fallbackStory(params);
   const { state, sessionWordIds, childName, passions } = params;
-  const allowed = allowedLexicon(state.wordStates, sessionWordIds);
-  const nameNorm = childName.toLowerCase().replace(/[^a-z'-]/g, '');
+  const allowed = allowedLexicon(state.wordStates[params.profileId] ?? {}, sessionWordIds);
+  const nameNorm = normalizeToken(childName);
   if (nameNorm) allowed.add(nameNorm);
 
-  const pool = WORDS_ALL.filter((w) => allowed.has(w.id) && w.kind === 'noun' && w.theme !== 'politeness');
-  const passionWords = pool.filter((w) => passions.some((p) => w.id.includes(p) || w.theme.includes(p)));
+  const pool = WORDS_ALL.filter((word) =>
+    allowed.has(word.id) && word.kind === 'noun' && !word.text.includes(' ') && word.theme !== 'politeness',
+  );
+  if (pool.length < 2) return fallbackStory(params);
+  const passionWords = pool.filter((word) => passions.some((passion) => word.id.includes(passion) || word.theme.includes(passion)));
   const actors = passionWords.length >= 2 ? passionWords : pool;
-  const rand = mulberry32(params.seed ?? Date.now());
+  const rand = mulberry32((params.seed ?? Date.now()) + attempt * 7919);
 
   const pickN = (n: number): typeof actors => {
     const chosen: typeof actors = [];
@@ -70,49 +70,40 @@ export function generateStory(params: GenParams, attempt = 0): Story {
     return chosen;
   };
 
-  const named = (w: (typeof actors)[number]) => (rand() < 0.5 ? artNoun(w.id) : w.id);
   const characters = pickN(3 + Math.floor(rand() * 2));
-
+  if (characters.length < 2) return fallbackStory(params);
   const pages: StoryPage[] = [];
-  characters.forEach((c, i) => {
+  characters.forEach((character, i) => {
     const next = characters[(i + 1) % characters.length];
     const distractor1 = next.id;
-    const distractor2 = characters[(i + 2) % characters.length]?.id ?? (actors.find((a) => a.id !== c.id && a.id !== next.id)?.id ?? 'cat');
-    const rawChoices = [c.id, distractor1, distractor2].filter((v, idx, arr) => arr.indexOf(v) === idx).slice(0, 3);
+    const distractor2 = characters[(i + 2) % characters.length]?.id ?? actors.find((word) => word.id !== character.id && word.id !== next.id)?.id ?? character.id;
+    const rawChoices = [character.id, distractor1, distractor2].filter((value, index, arr) => arr.indexOf(value) === index).slice(0, 3);
     const shuffledChoices = [...rawChoices].sort(() => rand() - 0.5);
-    const answerIndex = shuffledChoices.indexOf(c.id);
-
+    const answerIndex = shuffledChoices.indexOf(character.id);
+    const text = character.theme === 'food'
+      ? `${childName} likes ${artNoun(character)}.`
+      : `${childName} sees ${artNoun(character)}.`;
     pages.push({
-      text: `${childName} sees ${named(c)}. What do you see?`,
-      svg: c.svg,
+      text,
+      svg: character.id,
       question: {
-        prompt: `What do you see?`,
+        prompt: character.theme === 'food' ? 'What do you like?' : 'What do you see?',
         choices: shuffledChoices,
         answerIndex,
       },
     });
   });
-  pages.push({
-    text: `Bye bye, ${childName}!`,
-    svg: 'foxy:happy',
-  });
+  pages.push({ text: `Bye bye, ${childName}!`, svg: 'foxy:happy' });
 
   const story: Story = {
-    id: `gen-${params.seed ?? Date.now()}`,
+    id: `gen-${params.seed ?? Date.now()}-${attempt}`,
     theme: characters[0]?.theme ?? 'farm',
-    title: `${childName} sees…`,
+    title: `${childName} plays!`,
     pages,
   };
-
   const violations = validateStory(story, allowed);
-  if (violations.length > 0) {
-    return generateStory(params, attempt + 1);
-  }
+  if (violations.length > 0) return generateStory(params, attempt + 1);
   return story;
-}
-
-function capitalize(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 export function storyForSession(state: AppState, profileId: string, sessionWordIds: string[], childName: string, passions: string[]): Story {

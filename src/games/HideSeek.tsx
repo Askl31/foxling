@@ -11,9 +11,18 @@ export function HideSeek({ target, options, speech, showText, onResult }: GamePr
   const [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false);
   const clean = target.text.replace(/ down| up| around/g, '');
+  const prompt = target.kind === 'verb'
+    ? `Find: ${target.text}!`
+    : target.kind === 'chunk'
+    ? `Listen and find: ${target.text}`
+    : target.kind === 'adjective' || target.kind === 'color'
+    ? `Where is the ${clean} one? Find it!`
+    : target.kind === 'number'
+    ? `Where is ${clean}? Find it!`
+    : `Where is the ${clean}? Find it!`;
 
   const promptSpeech = () => {
-    speech.speak(`Where is the ${clean}? Find it!`);
+    void speech.speak(prompt);
   };
 
   useEffect(() => {
@@ -30,7 +39,7 @@ export function HideSeek({ target, options, speech, showText, onResult }: GamePr
       playSuccessSound();
       if (revealed) {
         // Correction : on rappelle le mot cible puis confirmation
-        await speech.speak(clean);
+        await speech.speak(target.text);
         await speech.speak('Here it is! Peekaboo!');
         setTimeout(() => onResult(false), 600);
       } else {
@@ -53,7 +62,7 @@ export function HideSeek({ target, options, speech, showText, onResult }: GamePr
     <div className="game-screen hide-seek-screen">
       <div className="game-prompt-sidebar">
         <div className="scene-mini" dangerouslySetInnerHTML={{ __html: scenes.farm }} />
-        <AudioPrompt onReplay={promptSpeech} text={`Where is the ${clean}?`} showText={showText} />
+        <AudioPrompt onReplay={promptSpeech} text={prompt} showText={showText} />
       </div>
       <div className="options-grid">
         {options.map((w) => (

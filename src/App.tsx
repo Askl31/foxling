@@ -28,15 +28,15 @@ export default function App() {
     }
   };
 
-  if (locked) {
-    return <LockScreen onUnlock={unlock} error={lockError} />;
-  }
-
   const speech = useMemo(() => {
     const s = new BrowserSpeechProvider();
     s.setRate(loadState().settings.voiceRate ?? 0.9);
     return s;
   }, []);
+
+  if (locked) {
+    return <LockScreen onUnlock={unlock} error={lockError} />;
+  }
 
   const update = (next: AppState) => {
     saveState(next);
@@ -47,7 +47,7 @@ export default function App() {
   const activeProfile = state.profiles.find((p) => p.id === state.activeProfileId);
 
   if (view === 'setup' || (view === 'select' && state.profiles.length === 0)) {
-    return <ProfileSetup state={state} onChange={(s) => { update(s); setView('select'); }} />;
+    return <ProfileSetup state={state} onChange={(s) => { update(s); setView('select'); }} onCancel={state.profiles.length ? () => setView('select') : undefined} />;
   }
 
   if (view === 'parent') {

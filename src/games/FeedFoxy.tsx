@@ -12,9 +12,12 @@ export function FeedFoxy({ target, options, speech, showText, onResult }: GamePr
   const [busy, setBusy] = useState(false);
 
   const clean = target.text.replace(/ down| up| around/g, '');
+  const prompt = ['milk', 'water', 'juice'].includes(target.id)
+    ? `Give Foxy the ${clean}!`
+    : `Feed Foxy the ${clean}!`;
 
   const promptSpeech = () => {
-    speech.speak(`Feed Foxy the ${clean}!`);
+    void speech.speak(prompt);
   };
 
   useEffect(() => {
@@ -60,7 +63,7 @@ export function FeedFoxy({ target, options, speech, showText, onResult }: GamePr
     <div className="game-screen feed-foxy-screen">
       <div className="game-prompt-sidebar">
         <Foxy mood={fed ? 'eat' : revealed ? 'point' : 'happy'} size={140} onClick={promptSpeech} interactive />
-        <AudioPrompt onReplay={promptSpeech} text={`Feed Foxy: ${clean}`} showText={showText} />
+        <AudioPrompt onReplay={promptSpeech} text={prompt} showText={showText} />
       </div>
       <div className="options-grid">
         {options.map((w) => (

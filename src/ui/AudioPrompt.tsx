@@ -6,11 +6,13 @@ export function AudioPrompt({
   label = 'Listen again',
   text,
   showText = false,
+  buttonText = 'Listen',
 }: {
   onReplay: () => void;
   label?: string;
   text?: string;
   showText?: boolean;
+  buttonText?: string;
 }) {
   const [pulsing, setPulsing] = useState(false);
 
@@ -31,7 +33,7 @@ export function AudioPrompt({
         title={label}
       >
         <span className="replay-icon" aria-hidden="true">🔊</span>
-        <span className="replay-text">Listen</span>
+        <span className="replay-text">{buttonText}</span>
       </button>
       {showText && text && <span className="instruction-badge">{text}</span>}
     </div>

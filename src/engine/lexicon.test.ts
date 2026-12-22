@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { allowedLexicon, validateStory, normalizeToken, storyWordCount } from './lexicon';
+import { allowedLexicon, learnedWordIds, validateStory, normalizeToken, storyWordCount } from './lexicon';
 import type { Story } from './types';
 
 const states = {
@@ -26,6 +26,13 @@ describe('liste blanche §8.1', () => {
     expect(allowed.has('the')).toBe(true);
     expect(allowed.has('foxy')).toBe(true);
     expect(allowed.has('what')).toBe(true);
+  });
+
+  it('distingue les mots appris des mots-outils et des stades précoces', () => {
+    const learned = learnedWordIds({ ...states, listen: { stage: 'New' } });
+    expect([...learned].sort()).toEqual(['cat', 'dog', 'duck']);
+    expect(learned.has('listen')).toBe(false);
+    expect(allowedLexicon({}).has('listen')).toBe(true);
   });
 });
 

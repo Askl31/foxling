@@ -1,40 +1,57 @@
 # 🦊 Foxling
 
-Application web ludique et pédagogique pour apprendre l'anglais à deux enfants de **4 et 6 ans**, guidée par **Foxy**, un petit renard bienveillant qui « parle anglais ».
+Application web ludique pour apprendre l’anglais à deux enfants de **4 et 6 ans**, guidée par **Foxy**, un petit renard bienveillant. Le parcours enfant est en anglais ; la création des profils et l’espace parent sont en français.
 
-- **PWA** React + Vite + TypeScript, installable sur tablette, 100 % offline après le premier chargement.
-- **Interface enfant 100 % anglaise** (illustrations SVG immersives + voix studio Voxtral, zéro texte à lire pour le profil 4 ans), **espace parent en français**.
-- **Voix studio IA & zéro fallback robotique** : 831 fichiers audio MP3 haute fidélité pré-générés avec **Mistral Voxtral Mini TTS 3.0** (voix Sky UK, douce et naturelle).
-- **Curriculum complet de 152 mots** (Niveaux 1, 2 et 3) avec 100 % d'illustrations SVG frontales et chaleureuses adaptées aux 4–6 ans.
-- **Rituel du dodo / berceuse (Anti-addiction)** : en fin de session quotidienne, Foxy enfile son bonnet de nuit avec « Zzz » animés, une berceuse boîte à musique retentit et il s'endort avec le bouton « 🌙 Good night, Foxy! » pour arrêter l'écran sans frustration.
-- **Ergonomie enfant** : police ronde `Baloo 2` embarquée hors ligne, Web Audio SFX instantanés (carillons, pops doux, croques mignons), bouton de réécoute audio universel (🔊), layout paysage tablette zéro-scroll, et micro-animations de Foxy (yeux, oreilles, respiration).
-- **Moteur SRS** (répétition espacée) : machine à états `New → D1 → D3 → D7 → D14 → D30 → Acquired`, planification J+1 → J+30, plafond de 8 révisions et 3–5 nouveaux mots par session, révision intra-session du mot le plus fragile.
-- **7 mini-jeux interactifs** : Show me, Simon says (avec Foxy qui mime les actions), Hide & seek (Foxy coucou derrière les objets), Feed Foxy (nourriture animée volant dans la bouche), Say it! (ASR tolérant + fallback « écoute magique »), Karaoké, histoire interactive (« Touch-to-speak »).
-- **Histoires à lexique contrôlé** : validateur programmatique (liste blanche stricte), une histoire n'utilise que des mots acquis ou du jour. Quizz vérifiés avec alternance des réponses et grammaire naturelle (articles `a`/`an` corrects, pas d'article sur les indénombrables et pluriels).
-- **Espace parent moderne & ergonomique** : navigation par onglets segmentés, album visuel d'autocollants (Sticker Album), test direct de la voix de Foxy, export/import de sauvegarde JSON et pavé numérique tactile sécurisé (sans clavier virtuel OS).
-- **Vie privée absolue** : zéro traceur, 100 % localStorage, verrou par hachage salé SHA-256.
+## Contenu actuel
+
+- **152 mots** sur trois niveaux, **10 scènes de comptage**, **10 chansons** et **7 mini-jeux**.
+- **84 histoires validées** : 24 histoires rédigées à la main et 60 histoires générées localement avec des phrases adaptées aux noms, verbes, adjectifs, couleurs, nombres et expressions.
+- **167 visuels SVG** dans la galerie de revue : illustrations distinctes, cinq humeurs de Foxy et comptes de 1 à 10 vérifiés.
+- **Progression indépendante par enfant** : révisions, historique, mots personnalisés et album sont isolés par profil. Les sauvegardes v1 sont migrées automatiquement vers le format v2.
+- **Pédagogie SRS** : `New → D1 → D3 → D7 → D14 → D30 → Acquired`, 8 révisions maximum et 3 ou 5 nouveaux mots selon l’âge.
+- **Accessibilité** : grandes cibles tactiles, focus visible, navigation clavier, textes masqués pour le profil de 4 ans, audio des questions et respect de `prefers-reduced-motion`.
+- **Vie privée** : données dans `localStorage`, aucun traceur, export/import JSON et verrou parental par hash salé SHA-256.
 
 ## Développement
 
+Prérequis : **Node.js 22.18 ou supérieur** (import TypeScript natif pour les scripts de contenu).
+
 ```bash
-npm install
-npm run dev      # serveur de dev
-npm test         # 57 tests unitaires + simulation E2E de session + moteur SRS + quizz
-npm run build    # build de production (dist/)
-node scripts/check-quizzes.mjs  # audit automatisé des quizz et illustrations (152/152 mots)
+npm ci
+npm run dev             # serveur de développement
+npm test                # 90 tests unitaires et de régression
+npm run build           # typage + build de production
+npm run audit:content   # audit des mots, images, comptes et quiz
+npm audit               # audit des dépendances
 ```
+
+Générateurs reproductibles :
+
+```bash
+npm run build:art       # src/content/art.ts + public/art-review.html
+npm run build:stories   # src/content/generated-stories.json
+node scripts/build-tts-manifest.mjs --dry-run  # simulation audio sans écriture
+```
+
+## Audio et hors ligne
+
+- **831 textes** sont référencés dans `public/audio/manifest.json` et **1 003 MP3** sont présents, avec les voix pré-générées Mistral Voxtral.
+- La coquille PWA et les ressources déjà consultées sont mises en cache par le service worker. Une ressource non consultée n’est pas prétendument disponible hors ligne.
+- Les mini-jeux utilisent le MP3 pré-généré résolu par le manifeste, sinon la voix du navigateur. Une page d’histoire dynamique peut aussi appeler `/api/tts` si une clé serveur est configurée, avant le repli voix.
+- Sans clé, l’API répond **204**. Les audio dynamiques reçus sont mis en cache dans CacheStorage pour leurs prochaines lectures.
+- Le générateur détecte **243 nouveaux prompts ou chants sans MP3**. Ils ne sont pas ajoutés au manifeste commité avant leur synthèse ; les textes concernés utilisent le repli prévu.
 
 ## Architecture
 
-```
+```text
 src/
-├── engine/    moteur SRS pur + planification + validateur de lexique + simulation E2E
-├── content/   curriculum (152 mots, chunks, histoires) + illustrations SVG enfantines (Foxy & objets)
-├── games/     les 7 mini-jeux + histoire interactive
-├── speech/    SpeechProvider : audioCache (831 MP3 Voxtral) + Web Audio SFX synthétisés (sfx.ts)
-├── store/     état local (profils, wordStates, historique, sauvegarde JSON) — localStorage
-├── parent/    tableau de bord parent (français) + album stickers + test voix Foxy
-└── ui/        écrans : sélection de profil, accueil, session avec rituel dodo, pavé numérique
+├── engine/    moteur SRS pur, sessions, statistiques et validateur de lexique
+├── content/   curriculum, histoires, chargeur et illustrations SVG
+├── games/     mini-jeux et histoire interactive
+├── speech/    audio pré-généré, cache, reconnaissance vocale et SFX
+├── store/     profils, migration v1 → v2, sauvegarde et verrou local
+├── parent/    tableau de bord parent en français
+└── ui/        profils, accueil, session et rituel du dodo
 ```
 
-La pédagogie vit dans des JSON et des règles (`src/engine`, `src/content`) : le code n'est qu'un exécuteur.
+La galerie `public/art-review.html` permet de contrôler visuellement les **152 mots + 10 scènes de comptage + 5 humeurs de Foxy**.

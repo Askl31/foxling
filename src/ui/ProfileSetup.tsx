@@ -5,7 +5,7 @@ import type { AppState } from '../engine/types';
 const AVATAR_COLORS = ['#ff8c42', '#4dabf7', '#69db7c', '#f783ac', '#9775fa', '#ffd43b'];
 const PASSION_OPTIONS = ['dinosaurs', 'princesses', 'cars', 'animals', 'space', 'soccer', 'dancing', 'music'];
 
-export function ProfileSetup({ state, onChange }: { state: AppState; onChange: (s: AppState) => void }) {
+export function ProfileSetup({ state, onChange, onCancel }: { state: AppState; onChange: (s: AppState) => void; onCancel?: () => void }) {
   const [name, setName] = useState('');
   const [age, setAge] = useState<4 | 6>(4);
   const [color, setColor] = useState(AVATAR_COLORS[0]);
@@ -63,6 +63,7 @@ export function ProfileSetup({ state, onChange }: { state: AppState; onChange: (
       <button className="big-btn" onClick={submit} disabled={state.profiles.length >= 2}>
         ✅ Créer le profil
       </button>
+      {onCancel && <button className="parent-link" onClick={onCancel}>← Retour aux profils</button>}
       {state.profiles.length >= 2 && <p className="muted">Les deux profils sont déjà créés.</p>}
     </div>
   );

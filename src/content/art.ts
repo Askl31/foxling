@@ -1,19 +1,34 @@
-export const wrap = (body: string, bg = '#fff8f0') =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+const svgUid = (value: string): string => {
+  let hash = 2166136261;
+  for (let i = 0; i < value.length; i++) {
+    hash ^= value.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(36);
+};
+
+export const wrap = (body: string, bg = '#fff8f0'): string => {
+  const uid = svgUid(body + bg);
+  const content = body.replaceAll('url(#bg)', `url(#bg-${uid})`).replaceAll('url(#fur)', `url(#fur-${uid})`);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
   <defs>
-    <radialGradient id="bg" cx="50%" cy="40%" r="75%">
-      <stop offset="0%" stop-color="${bg}"/>
-      <stop offset="100%" stop-color="#ffe8d6"/>
+    <radialGradient id="bg-${uid}" cx="50%" cy="35%" r="78%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="${bg}"/>
     </radialGradient>
-    <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#ff9a4d"/>
+    <linearGradient id="fur-${uid}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffb25f"/>
       <stop offset="100%" stop-color="#f2701d"/>
     </linearGradient>
   </defs>
-  <rect width="200" height="200" rx="28" fill="url(#bg)"/>
-  <ellipse cx="100" cy="176" rx="52" ry="10" fill="#000" opacity="0.08"/>
-  ${body}
-</svg>`;
+  <rect x="2" y="2" width="196" height="196" rx="30" fill="url(#bg-${uid})" stroke="#ffffff" stroke-width="4"/>
+  <circle cx="28" cy="34" r="8" fill="#ffffff" opacity="0.5"/>
+  <circle cx="172" cy="28" r="5" fill="#ffffff" opacity="0.65"/>
+  <path d="M164 48 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 l7 -3z" fill="#f4b942" opacity="0.45"/>
+  <ellipse cx="100" cy="178" rx="58" ry="11" fill="#9c6b4f" opacity="0.09"/>
+  ${content}
+</svg>`.replace(/ +$/gm, '');
+};
 
 const shadow = (cx: number, cy: number, rx: number) =>
   `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="8" fill="#000" opacity="0.08"/>`;
@@ -21,58 +36,64 @@ const shadow = (cx: number, cy: number, rx: number) =>
 export function foxySVG(mood: 'happy' | 'sleep' | 'point' | 'surprise' | 'eat' = 'happy'): string {
   const eyes =
     mood === 'sleep'
-      ? `<path d="M72 98 q8 6 16 0" stroke="#5b3413" stroke-width="4.5" fill="none" stroke-linecap="round"/>
-         <path d="M112 98 q8 6 16 0" stroke="#5b3413" stroke-width="4.5" fill="none" stroke-linecap="round"/>`
+      ? `<path d="M70 88 q10 7 20 0" stroke="#5b3413" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+         <path d="M110 88 q10 7 20 0" stroke="#5b3413" stroke-width="4.5" fill="none" stroke-linecap="round"/>`
       : mood === 'surprise'
-      ? `<circle cx="80" cy="96" r="9" fill="#fff"/><circle cx="82" cy="98" r="4.5" fill="#3a2008"/>
-         <circle cx="120" cy="96" r="9" fill="#fff"/><circle cx="122" cy="98" r="4.5" fill="#3a2008"/>`
-      : `<circle cx="80" cy="96" r="9" fill="#fff"/><circle cx="82" cy="98" r="4.5" fill="#3a2008"/>
-         <circle cx="120" cy="96" r="9" fill="#fff"/><circle cx="122" cy="98" r="4.5" fill="#3a2008"/>`;
+      ? `<circle cx="80" cy="86" r="11" fill="#fff"/><circle cx="82" cy="88" r="5.5" fill="#3a2008"/><circle cx="84" cy="85" r="2" fill="#fff"/>
+         <circle cx="120" cy="86" r="11" fill="#fff"/><circle cx="122" cy="88" r="5.5" fill="#3a2008"/><circle cx="124" cy="85" r="2" fill="#fff"/>`
+      : `<circle cx="80" cy="86" r="10" fill="#fff"/><circle cx="82" cy="88" r="5" fill="#3a2008"/><circle cx="84" cy="85" r="2" fill="#fff"/>
+         <circle cx="120" cy="86" r="10" fill="#fff"/><circle cx="122" cy="88" r="5" fill="#3a2008"/><circle cx="124" cy="85" r="2" fill="#fff"/>`;
   const mouth =
     mood === 'sleep'
-      ? `<path d="M94 124 q6 4 12 0" stroke="#5b3413" stroke-width="3.5" fill="none" stroke-linecap="round"/>`
+      ? `<path d="M92 119 q8 5 16 0" stroke="#5b3413" stroke-width="3.5" fill="none" stroke-linecap="round"/>`
       : mood === 'surprise'
-      ? `<ellipse cx="100" cy="124" rx="8" ry="10" fill="#7a3b12"/>`
+      ? `<ellipse cx="100" cy="120" rx="7" ry="9" fill="#7a3b12"/>`
       : mood === 'eat'
-      ? `<path d="M86 118 q14 16 28 0 q-14 8 -28 0z" fill="#7a3b12"/><ellipse cx="100" cy="126" rx="7" ry="4" fill="#ff7d9c"/>`
-      : `<path d="M84 116 q16 16 32 0" stroke="#5b3413" stroke-width="4" fill="none" stroke-linecap="round"/>`;
-  const arm =
+      ? `<path d="M84 113 q16 20 32 0 q-16 10 -32 0z" fill="#7a3b12"/><ellipse cx="100" cy="124" rx="8" ry="5" fill="#ff7d9c"/>
+         <g class="foxy-snack"><circle cx="158" cy="116" r="14" fill="#ff4d4f"/><path d="M158 102 q0 -8 6 -10" stroke="#5c3818" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M162 96 q10 -6 14 2 q-8 6 -14 -2z" fill="#51cf66"/></g>`
+      : `<path d="M82 112 q18 20 36 0" stroke="#5b3413" stroke-width="4" fill="none" stroke-linecap="round"/>
+         <path d="M90 124 q10 8 20 0" fill="#ff7d9c" opacity="0.85"/>`;
+  const rightArm =
     mood === 'point'
-      ? `<path d="M138 118 L172 96" stroke="#f2701d" stroke-width="14" stroke-linecap="round"/><circle cx="174" cy="94" r="9" fill="#fff3e4"/>`
-      : `<path d="M64 122 q-10 12 -2 22" stroke="#f2701d" stroke-width="13" fill="none" stroke-linecap="round"/>`;
+      ? `<path d="M126 139 Q150 112 170 78" stroke="#f2701d" stroke-width="13" fill="none" stroke-linecap="round"/><circle cx="172" cy="74" r="9" fill="#fff3e4"/>`
+      : `<path d="M128 138 q14 8 12 20" stroke="#f2701d" stroke-width="12" fill="none" stroke-linecap="round"/>`;
   const nightcap =
     mood === 'sleep'
       ? `<g class="foxy-nightcap">
-           <path d="M72 64 Q 95 24 132 34 Q 160 44 156 64 Q 134 52 116 64 Z" fill="#4dabf7"/>
-           <path d="M86 50 Q 108 40 134 46" stroke="#ffffff" stroke-width="4" stroke-linecap="round" fill="none"/>
-           <rect x="70" y="58" width="52" height="14" rx="7" fill="#ffffff"/>
-           <circle cx="156" cy="64" r="9" fill="#ffffff"/>
-           <circle cx="156" cy="64" r="7" fill="#e7f5ff"/>
+           <path d="M58 54 Q74 14 122 16 Q158 18 154 48 Q124 36 102 48 Q80 40 58 54Z" fill="#4dabf7"/>
+           <path d="M78 34 Q104 20 132 30" stroke="#ffffff" stroke-width="4" stroke-linecap="round" fill="none"/>
+           <rect x="56" y="46" width="88" height="14" rx="7" fill="#ffffff"/>
+           <circle cx="154" cy="46" r="10" fill="#ffffff"/><circle cx="154" cy="46" r="7" fill="#e7f5ff"/>
          </g>
-         <g class="foxy-zzz" fill="#74c0fc" font-family="'Baloo 2',sans-serif" font-weight="800">
-           <text x="142" y="72" font-size="16" opacity="0.85">z</text>
-           <text x="156" y="52" font-size="22" opacity="0.9">z</text>
-           <text x="172" y="30" font-size="28">Z</text>
+         <g class="foxy-zzz" fill="#4dabf7" font-family="'Baloo 2',sans-serif" font-weight="800">
+           <text x="154" y="76" font-size="16" opacity="0.85">z</text>
+           <text x="166" y="56" font-size="22" opacity="0.9">z</text>
+           <text x="176" y="32" font-size="26">Z</text>
          </g>`
       : '';
-  const cheeks =
-    mood === 'sleep'
-      ? `<circle cx="68" cy="114" r="8" fill="#ff8787" opacity="0.5"/><circle cx="132" cy="114" r="8" fill="#ff8787" opacity="0.5"/>`
-      : '';
   return wrap(`
-  <path d="M58 62 L46 26 L82 48 Z" fill="url(#fur)"/><path d="M142 62 L154 26 L118 48 Z" fill="url(#fur)"/>
-  <path d="M58 56 L52 38 L70 50 Z" fill="#fff3e4"/><path d="M142 56 L148 38 L130 50 Z" fill="#fff3e4"/>
-  <ellipse cx="100" cy="105" rx="52" ry="50" fill="url(#fur)"/>
-  <ellipse cx="100" cy="122" rx="30" ry="26" fill="#fff3e4"/>
-  ${eyes}
-  ${cheeks}
-  <ellipse cx="100" cy="110" rx="7" ry="5.5" fill="#3a2008"/>
+  <g class="foxy-tail">
+    <path d="M132 148 Q176 154 178 116 Q180 94 162 96 Q174 116 154 124 Q144 128 132 124Z" fill="url(#fur)"/>
+    <path d="M162 96 Q180 94 178 116 Q176 132 164 138 Q170 118 162 96Z" fill="#fff3e4"/>
+  </g>
+  <ellipse cx="100" cy="148" rx="35" ry="31" fill="url(#fur)"/>
+  <ellipse cx="100" cy="153" rx="21" ry="23" fill="#fff3e4"/>
+  <ellipse cx="76" cy="172" rx="18" ry="8" fill="#f2701d"/><ellipse cx="124" cy="172" rx="18" ry="8" fill="#f2701d"/>
+  <path d="M70 140 q-14 8 -12 20" stroke="#f2701d" stroke-width="12" fill="none" stroke-linecap="round"/>
+  ${rightArm}
+  <g class="foxy-ears">
+    <path d="M60 62 L44 22 L84 46 Z" fill="url(#fur)" stroke="#e85d04" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M140 62 L156 22 L116 46 Z" fill="url(#fur)" stroke="#e85d04" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M60 52 L52 32 L74 46 Z" fill="#fff3e4"/><path d="M140 52 L148 32 L126 46 Z" fill="#fff3e4"/>
+  </g>
+  <ellipse cx="100" cy="91" rx="51" ry="47" fill="url(#fur)" stroke="#e85d04" stroke-width="2"/>
+  <ellipse cx="100" cy="110" rx="32" ry="26" fill="#fff3e4"/>
+  <g class="foxy-eyes">${eyes}</g>
+  <circle cx="66" cy="105" r="8" fill="#ff8787" opacity="0.45"/><circle cx="134" cy="105" r="8" fill="#ff8787" opacity="0.45"/>
+  <ellipse cx="100" cy="103" rx="7" ry="5.5" fill="#3a2008"/>
   ${mouth}
-  ${arm}
-  <path d="M148 128 q26 4 22 26 q-4 18 -24 14 q10 -8 8 -20 q-2 -12 -6 -20z" fill="url(#fur)"/>
-  <path d="M166 162 q6 6 2 14 q-16 4 -22 -6 q10 0 20 -8z" fill="#fff3e4"/>
   ${nightcap}
-  `);
+  `, '#fff4e6');
 }
 
 const art: Record<string, string> = {
@@ -240,14 +261,13 @@ const art: Record<string, string> = {
     <path d="M68 84 q28 46 80 44" stroke="#f59f00" stroke-width="3" fill="none" opacity="0.7"/>`, '#fff9db'),
 
   milk: wrap(`${shadow(100, 168, 46)}
-    <rect x="58" y="72" width="46" height="84" rx="8" fill="#f8f9fa" stroke="#dee2e6" stroke-width="3"/>
-    <path d="M58 72 l10 -18 h26 l10 18z" fill="#e9ecef" stroke="#dee2e6" stroke-width="3"/>
+    <rect x="58" y="72" width="46" height="84" rx="8" fill="#f8f9fa" stroke="#adb5bd" stroke-width="3"/>
+    <path d="M58 72 l10 -18 h26 l10 18z" fill="#e9ecef" stroke="#adb5bd" stroke-width="3"/>
     <rect x="74" y="44" width="14" height="10" rx="3" fill="#339af0"/>
     <path d="M68 100 q10 -8 20 2 q6 12 -4 14 q-12 4 -16 -16z" fill="#339af0"/>
     <rect x="118" y="96" width="36" height="60" rx="6" fill="#e7f5ff" stroke="#74c0fc" stroke-width="3"/>
-    <rect x="122" y="108" width="28" height="44" rx="4" fill="#fff"/>
-    <path d="M142 80 L134 110" stroke="#ff6b6b" stroke-width="5" stroke-linecap="round"/>`, '#f1f3f5'),
-
+    <rect x="122" y="108" width="28" height="44" rx="4" fill="#ffffff"/>
+    <ellipse cx="136" cy="108" rx="14" ry="4" fill="#f1f3f5"/>`, '#f1f3f5'),
   water: wrap(`${shadow(100, 168, 44)}
     <path d="M66 66 L74 154 a10 10 0 0 0 10 10 h32 a10 10 0 0 0 10 -10 L134 66 Z" fill="#d0ebff" stroke="#339af0" stroke-width="4"/>
     <path d="M72 86 L76 150 a6 6 0 0 0 6 6 h36 a6 6 0 0 0 6 -6 L128 86 Z" fill="#4dabf7"/>
@@ -257,13 +277,10 @@ const art: Record<string, string> = {
     <path d="M100 28 C 90 42 84 54 84 64 a16 16 0 0 0 32 0 C 116 54 110 42 100 28 Z" fill="#339af0"/>`, '#e7f5ff'),
 
   bread: wrap(`${shadow(100, 168, 50)}
-    <path d="M42 110 q0 -36 58 -36 q58 0 58 36 v24 q0 12 -12 12 h-92 q-12 0 -12 -12z" fill="#d97706"/>
+    <path d="M42 110 q0 -36 58 -36 q58 0 58 36 v24 q0 12 -12 12 h-92 q-12 0 -12 -12z" fill="#d97706" stroke="#92400e" stroke-width="3"/>
     <path d="M44 114 q0 -32 56 -32 q56 0 56 32 v6 h-112z" fill="#f59e0b"/>
-    <g stroke="#92400e" stroke-width="4.5" stroke-linecap="round">
-      <path d="M72 94 l12 14"/><path d="M100 90 v16"/><path d="M128 94 l-12 14"/>
-    </g>
-    <path d="M30 148 L170 120" stroke="#fcd34d" stroke-width="12" stroke-linecap="round" opacity="0.3"/>`, '#fffbeb'),
-
+    <g stroke="#92400e" stroke-width="4.5" stroke-linecap="round"><path d="M72 94 l12 14"/><path d="M100 90 v16"/><path d="M128 94 l-12 14"/></g>
+    <path d="M58 136 q42 12 84 0" stroke="#fcd34d" stroke-width="5" fill="none" stroke-linecap="round" opacity="0.65"/>`, '#fffbeb'),
   cheese: wrap(`${shadow(100, 168, 50)}
     <path d="M42 128 L158 92 L158 138 a10 10 0 0 1 -10 10 h-96 a10 10 0 0 1 -10 -10z" fill="#ffd43b"/>
     <path d="M42 128 L158 92 L158 106 L42 142z" fill="#fab005"/>
@@ -452,12 +469,11 @@ const art: Record<string, string> = {
     <g fill="#ffd43b"><circle cx="100" cy="78" r="4"/><circle cx="100" cy="114" r="4"/></g>`, '#fff9db'),
 
   touch: wrap(`${shadow(100, 168, 44)}
-    <circle cx="130" cy="74" r="18" fill="#fcc419"/>
-    <circle cx="130" cy="74" r="28" fill="none" stroke="#ffe066" stroke-width="4" stroke-dasharray="8 6"/>
-    <path d="M54 148 L96 106 L124 78" stroke="#ffd8b8" stroke-width="16" stroke-linecap="round"/>
-    <ellipse cx="122" cy="80" rx="8" ry="10" fill="#ffd8b8"/>
-    <path d="M88 114 q10 6 16 -6" stroke="#e0a878" stroke-width="3" fill="none"/>`, '#fff9db'),
-
+    <rect x="92" y="52" width="72" height="76" rx="20" fill="#ff6b6b" stroke="#e03131" stroke-width="4"/>
+    <circle cx="128" cy="90" r="23" fill="#ffffff" opacity="0.35"/>
+    <path d="M38 154 L76 118 L110 92" stroke="#ffd8b8" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+    <ellipse cx="114" cy="88" rx="10" ry="15" fill="#ffd8b8" stroke="#e0a878" stroke-width="2" transform="rotate(-35 114 88)"/>
+    <path d="M100 58 l-8 -12 M126 46 v-14 M152 60 l10 -12" stroke="#f08c00" stroke-width="5" stroke-linecap="round"/>`, '#fff9db'),
   sit: wrap(`${shadow(100, 176, 44)}
     <rect x="94" y="112" width="40" height="8" rx="3" fill="#8c5828"/>
     <rect x="98" y="120" width="6" height="34" fill="#5c3818"/><rect x="124" y="120" width="6" height="34" fill="#5c3818"/>
@@ -513,22 +529,27 @@ const art: Record<string, string> = {
     <circle cx="114" cy="108" r="2" fill="#ff4d4f"/><circle cx="108" cy="116" r="2" fill="#ff4d4f"/>`, '#fff5f5'),
 
   drink: wrap(`${shadow(100, 168, 44)}
-    <circle cx="86" cy="86" r="32" fill="#ffd8b8"/>
-    <circle cx="76" cy="82" r="5" fill="#212529"/>
-    <path d="M78 96 q8 4 14 0" stroke="#c17b4e" stroke-width="3" fill="none" stroke-linecap="round"/>
-    <rect x="110" y="88" width="34" height="56" rx="6" fill="#a5d8ff" stroke="#339af0" stroke-width="3"/>
-    <rect x="112" y="102" width="30" height="40" rx="4" fill="#4dabf7"/>
-    <path d="M96 96 L124 64 L124 116" stroke="#ff6b6b" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`, '#e7f5ff'),
+    <circle cx="80" cy="86" r="32" fill="#ffd8b8"/>
+    <circle cx="70" cy="82" r="5" fill="#212529"/>
+    <path d="M72 98 q8 4 14 0" stroke="#c17b4e" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <rect x="110" y="88" width="38" height="60" rx="7" fill="#a5d8ff" stroke="#339af0" stroke-width="3"/>
+    <rect x="114" y="104" width="30" height="40" rx="4" fill="#4dabf7"/>
+    <ellipse cx="129" cy="104" rx="15" ry="4" fill="#74c0fc"/>
+    <path d="M128 104 L142 56" stroke="#ff6b6b" stroke-width="5" stroke-linecap="round"/>
+    <path d="M142 56 h12" stroke="#ff6b6b" stroke-width="5" stroke-linecap="round"/>`, '#e7f5ff'),
 };
 
 // === COLORS (Explicit paint splash with high-contrast outlines) ===
-const colorArt = (hex: string, border = 'none', strokeWidth = 0): string =>
-  wrap(`${shadow(100, 162, 46)}
-    <path d="M100 60 q30 -16 48 10 q18 26 -6 44 q-8 28 -34 26 q-28 -2 -38 -22 q-18 -26 10 -44 q8 -8 20 -14z" fill="${hex}" stroke="${border}" stroke-width="${strokeWidth}"/>
-    <circle cx="78" cy="80" r="8" fill="#fff" opacity="0.45"/>
-    <circle cx="136" cy="130" r="7" fill="${hex}" stroke="${border}" stroke-width="${strokeWidth > 0 ? 1.5 : 0}"/>
-    <circle cx="60" cy="124" r="5" fill="${hex}" stroke="${border}" stroke-width="${strokeWidth > 0 ? 1.5 : 0}"/>
-    <circle cx="140" cy="74" r="6" fill="${hex}" stroke="${border}" stroke-width="${strokeWidth > 0 ? 1.5 : 0}"/>`);
+const colorArt = (hex: string, border = '#5c3818', strokeWidth = 4): string =>
+  wrap(`${shadow(100, 166, 46)}
+    <path d="M72 62 L100 24 L128 62 Z" fill="${hex}" stroke="${border}" stroke-width="${strokeWidth}" stroke-linejoin="round"/>
+    <rect x="70" y="58" width="60" height="100" rx="16" fill="${hex}" stroke="${border}" stroke-width="${strokeWidth}"/>
+    <path d="M72 76 h56" stroke="#ffffff" stroke-width="5" opacity="0.45"/>
+    <rect x="70" y="112" width="60" height="28" fill="#ffffff" opacity="0.88"/>
+    <path d="M84 126 h32" stroke="${hex}" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="48" cy="142" r="8" fill="${hex}" stroke="${border}" stroke-width="2"/>
+    <circle cx="152" cy="138" r="6" fill="${hex}" stroke="${border}" stroke-width="2"/>
+    <path d="M42 72 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 l7 -3z" fill="${hex}" stroke="${border}" stroke-width="2"/>`);
 
 art['red'] = colorArt('#e03131');
 art['blue'] = colorArt('#1971c2');
@@ -538,7 +559,7 @@ art['orange'] = colorArt('#f76707');
 art['purple'] = colorArt('#845ef7');
 art['pink'] = colorArt('#f06595');
 art['black'] = colorArt('#212529');
-art['white'] = colorArt('#ffffff', '#868e96', 3.5);
+art['white'] = colorArt('#ffffff', '#495057', 4);
 art['brown'] = colorArt('#7b3f00');
 
 // === NUMBERS 1-10 (Numeral + Countable Stars) ===
@@ -561,26 +582,76 @@ art['eight'] = numArt(8, starSvg(55, 112, 12) + starSvg(85, 112, 12) + starSvg(1
 art['nine'] = numArt(9, starSvg(66, 104, 11) + starSvg(100, 104, 11) + starSvg(134, 104, 11) + starSvg(66, 126, 11) + starSvg(100, 126, 11) + starSvg(134, 126, 11) + starSvg(66, 148, 11) + starSvg(100, 148, 11) + starSvg(134, 148, 11));
 art['ten'] = numArt(10, starSvg(52, 112, 11) + starSvg(76, 112, 11) + starSvg(100, 112, 11) + starSvg(124, 112, 11) + starSvg(148, 112, 11) + starSvg(52, 140, 11) + starSvg(76, 140, 11) + starSvg(100, 140, 11) + starSvg(124, 140, 11) + starSvg(148, 140, 11));
 
+const countSymbol = (kind: string): string => {
+  if (kind === 'star') return starSvg(0, 0, 19);
+  const symbols: Record<string, string> = {
+    fish: `<path d="M12 0 L30 -16 L30 16 Z" fill="#f76707"/><ellipse cx="-4" cy="0" rx="24" ry="16" fill="#ff922b"/><circle cx="-14" cy="-4" r="4" fill="#fff"/><circle cx="-13" cy="-3" r="2" fill="#212529"/>`,
+    duck: `<ellipse cx="-4" cy="8" rx="22" ry="15" fill="#ffd43b"/><circle cx="12" cy="-10" r="13" fill="#ffd43b"/><path d="M22 -10 l16 5 l-16 5z" fill="#ff922b"/><circle cx="14" cy="-13" r="3" fill="#212529"/>`,
+    bird: `<ellipse cx="-4" cy="4" rx="20" ry="16" fill="#339af0"/><circle cx="12" cy="-10" r="12" fill="#339af0"/><path d="M22 -10 l14 5 l-14 5z" fill="#ffd43b"/><circle cx="14" cy="-12" r="3" fill="#212529"/><path d="M-18 4 q-12 -8 -8 -18 q12 4 14 12z" fill="#1c7ed6"/>`,
+    apple: `<path d="M0 -12 q-2 -10 5 -14" stroke="#5c3818" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M4 -22 q12 -6 16 2 q-10 6 -16 -2z" fill="#51cf66"/><path d="M0 -10 C-24 -10 -28 12 -18 24 C-8 34 8 34 18 24 C28 12 24 -10 0 -10Z" fill="#ff4d4f" stroke="#e03131" stroke-width="2"/>`,
+    egg: `<path d="M0 -24 C-14 -24 -24 2 -20 16 C-16 32 16 32 20 16 C24 2 14 -24 0 -24Z" fill="#fff" stroke="#868e96" stroke-width="3"/><circle cx="-6" cy="-8" r="5" fill="#fff" opacity="0.8"/>`,
+  };
+  return symbols[kind] ?? symbols.star;
+};
+
+const countArt = (n: number, kind: string): string => {
+  const cols = n === 1 ? 1 : n <= 4 ? 2 : n <= 6 ? 3 : 5;
+  const rows = Math.ceil(n / cols);
+  const scale = n <= 2 ? 0.9 : n <= 4 ? 0.72 : n <= 6 ? 0.58 : 0.48;
+  const gap = n <= 4 ? 62 : n <= 6 ? 48 : 32;
+  const symbols = Array.from({ length: n }, (_, i) => {
+    const row = Math.floor(i / cols);
+    const inRow = Math.min(cols, n - row * cols);
+    const col = i % cols;
+    const x = 100 + (col - (inRow - 1) / 2) * gap;
+    const y = rows === 1 ? 124 : row === 0 ? 100 : 142;
+    return `<g transform="translate(${x} ${y}) scale(${scale})">${countSymbol(kind)}</g>`;
+  }).join('');
+  return wrap(`${shadow(100, 172, 52)}
+    <text x="100" y="62" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-size="46" font-weight="800" fill="#d9480f">${n}</text>
+    ${symbols}`, '#fffdf0');
+};
+
+export const COUNT_SCENES: Record<string, { count: number; kind: string }> = {
+  'count-one-fish': { count: 1, kind: 'fish' },
+  'count-two-ducks': { count: 2, kind: 'duck' },
+  'count-three-birds': { count: 3, kind: 'bird' },
+  'count-four-stars': { count: 4, kind: 'star' },
+  'count-five-apples': { count: 5, kind: 'apple' },
+  'count-six-eggs': { count: 6, kind: 'egg' },
+  'count-seven-stars': { count: 7, kind: 'star' },
+  'count-eight-stars': { count: 8, kind: 'star' },
+  'count-nine-stars': { count: 9, kind: 'star' },
+  'count-ten-stars': { count: 10, kind: 'star' },
+};
+
+for (const [id, scene] of Object.entries(COUNT_SCENES)) {
+  art[id] = countArt(scene.count, scene.kind);
+}
+
 // === LEVEL 2: FAMILY, CLOTHES, HOME, TOYS, NATURE, POLITENESS ===
 const n2: Record<string, string> = {
   // Family
   mummy: wrap(`${shadow(100, 168, 44)}
-    <circle cx="100" cy="72" r="26" fill="#ffd8b8"/>
-    <path d="M72 70 q-4 -36 28 -36 q32 0 28 36 q-4 -18 -28 -18 q-24 0 -28 18z" fill="#7a3b12"/>
-    <circle cx="92" cy="72" r="4.5" fill="#212529"/><circle cx="108" cy="72" r="4.5" fill="#212529"/>
-    <path d="M93 84 q7 6 14 0" stroke="#c17b4e" stroke-width="3" fill="none" stroke-linecap="round"/>
-    <path d="M70 76 q-8 26 4 36 M130 76 q8 26 -4 36" stroke="#7a3b12" stroke-width="10" stroke-linecap="round"/>
-    <path d="M84 98 h32 l8 48 h-48z" fill="#f783ac"/>
-    <circle cx="68" cy="80" r="3.5" fill="#fcc419"/><circle cx="132" cy="80" r="3.5" fill="#fcc419"/>`, '#fff0f6'),
-
+    <circle cx="100" cy="30" r="13" fill="#7a3b12"/>
+    <circle cx="100" cy="66" r="25" fill="#ffd8b8"/>
+    <path d="M75 66 q-2 -32 25 -32 q27 0 25 32 q-8 -18 -25 -18 q-17 0 -25 18z" fill="#7a3b12"/>
+    <circle cx="91" cy="66" r="4" fill="#212529"/><circle cx="109" cy="66" r="4" fill="#212529"/>
+    <circle cx="78" cy="78" r="5" fill="#ff8787" opacity="0.55"/><circle cx="122" cy="78" r="5" fill="#ff8787" opacity="0.55"/>
+    <path d="M92 79 q8 7 16 0" stroke="#c17b4e" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M82 94 q18 -10 36 0 l14 62 h-64z" fill="#f783ac" stroke="#e64980" stroke-width="2"/>
+    <path d="M80 104 L58 134 M120 104 L142 134" stroke="#ffd8b8" stroke-width="10" stroke-linecap="round"/>
+    <path d="M88 96 q12 14 24 0" stroke="#ffd43b" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <circle cx="100" cy="110" r="5" fill="#ffd43b"/>`, '#fff0f6'),
   daddy: wrap(`${shadow(100, 168, 44)}
-    <circle cx="100" cy="68" r="26" fill="#ffd8b8"/>
-    <path d="M74 60 q4 -26 26 -26 q22 0 26 26 q-12 -12 -26 -12 q-14 0 -26 12z" fill="#343a40"/>
-    <circle cx="92" cy="68" r="4.5" fill="#212529"/><circle cx="108" cy="68" r="4.5" fill="#212529"/>
-    <path d="M92 82 q8 6 16 0" stroke="#c17b4e" stroke-width="3.5" fill="none" stroke-linecap="round"/>
-    <rect x="76" y="94" width="48" height="42" rx="8" fill="#1971c2"/>
-    <path d="M94 94 l6 16 l6 -16z" fill="#ffd43b"/>`, '#e7f5ff'),
-
+    <circle cx="100" cy="62" r="26" fill="#ffd8b8"/>
+    <path d="M74 58 q2 -28 26 -28 q24 0 26 28 q-14 -14 -26 -14 q-12 0 -26 14z" fill="#343a40"/>
+    <circle cx="91" cy="63" r="4" fill="#212529"/><circle cx="109" cy="63" r="4" fill="#212529"/>
+    <path d="M91 78 q9 7 18 0" stroke="#c17b4e" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M76 94 q24 -12 48 0 l8 62 h-64z" fill="#1971c2" stroke="#1864ab" stroke-width="2"/>
+    <path d="M78 104 L54 136 M122 104 L146 136" stroke="#ffd8b8" stroke-width="11" stroke-linecap="round"/>
+    <path d="M94 94 h12 l4 12 l-10 28 l-10 -28z" fill="#ffd43b"/>
+    <path d="M88 94 l12 10 l12 -10" fill="#ffffff"/>`, '#e7f5ff'),
   baby: wrap(`${shadow(100, 168, 36)}
     <circle cx="100" cy="88" r="34" fill="#ffd8b8"/>
     <path d="M94 54 q6 -10 12 0" stroke="#fcc419" stroke-width="4" fill="none" stroke-linecap="round"/>
@@ -710,45 +781,43 @@ const n2: Record<string, string> = {
     <circle cx="132" cy="74" r="10" fill="#fcc419"/>
     <path d="M72 84 q8 -8 16 0" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>`, '#e7f5ff'),
 
-  bedroom: wrap(`${shadow(100, 168, 52)}
-    <rect x="40" y="80" width="10" height="70" rx="4" fill="#8c5828"/>
-    <rect x="150" y="100" width="10" height="50" rx="4" fill="#8c5828"/>
-    <rect x="46" y="115" width="110" height="28" rx="6" fill="#4dabf7"/>
-    <rect x="48" y="102" width="36" height="18" rx="6" fill="#ffffff" stroke="#dee2e6" stroke-width="1.5"/>
-    <path d="M46 120 h110 v22 h-110 z" fill="#339af0" rx="4"/>
-    <g fill="#ffd43b">
-      <polygon points="100,126 102,132 108,132 103,136 105,142 100,138 95,142 97,136 92,132 98,132"/>
-    </g>
-    <rect x="146" y="138" width="8" height="18" rx="2" fill="#5c3818"/>
-    <rect x="46" y="138" width="8" height="18" rx="2" fill="#5c3818"/>`, '#f8f9fa'),
-
-  kitchen: wrap(`${shadow(100, 168, 50)}
-    <rect x="52" y="100" width="96" height="54" rx="10" fill="#ced4da"/>
-    <rect x="62" y="108" width="76" height="40" rx="6" fill="#f1f3f5"/>
-    <rect x="56" y="76" width="88" height="24" rx="4" fill="#ff6b6b"/>
-    <rect x="50" y="70" width="100" height="10" rx="5" fill="#fa5252"/>
-    <rect x="94" y="60" width="12" height="12" rx="3" fill="#c92a2a"/>
-    <path d="M80 52 q-6 -10 0 -18 M100 50 q6 -10 0 -18 M120 52 q-6 -10 0 -18" stroke="#adb5bd" stroke-width="4" stroke-linecap="round" fill="none"/>
-    <circle cx="80" cy="128" r="6" fill="#ff922b"/><circle cx="120" cy="128" r="6" fill="#ff922b"/>`, '#fff5f5'),
-
+  bedroom: wrap(`${shadow(100, 172, 52)}
+    <rect x="26" y="28" width="148" height="136" rx="14" fill="#f8f9fa" stroke="#d0bfff" stroke-width="4"/>
+    <path d="M28 146 h144" stroke="#d0bfff" stroke-width="4"/>
+    <rect x="112" y="44" width="42" height="42" rx="6" fill="#a5d8ff" stroke="#9775fa" stroke-width="4"/>
+    <path d="M133 44 v42 M112 65 h42" stroke="#ffffff" stroke-width="3"/>
+    <circle cx="126" cy="54" r="7" fill="#ffd43b"/>
+    <rect x="42" y="102" width="94" height="34" rx="8" fill="#4dabf7" stroke="#339af0" stroke-width="3"/>
+    <rect x="46" y="88" width="34" height="20" rx="7" fill="#ffffff" stroke="#dee2e6" stroke-width="2"/>
+    <path d="M42 118 h94 v20 h-94z" fill="#339af0"/>
+    <path d="M48 138 v12 M130 138 v12" stroke="#7a4a12" stroke-width="6" stroke-linecap="round"/>
+    <path d="M52 82 v-22 M42 60 h20 l-10 -14z" stroke="#f08c00" stroke-width="4" fill="#ffd43b" stroke-linejoin="round"/>
+    <ellipse cx="98" cy="154" rx="34" ry="7" fill="#ffc9de"/>`, '#f3f0ff'),
+  kitchen: wrap(`${shadow(100, 172, 50)}
+    <rect x="24" y="26" width="152" height="138" rx="14" fill="#fff5f5" stroke="#ffc9c9" stroke-width="4"/>
+    <rect x="36" y="42" width="42" height="70" rx="6" fill="#e7f5ff" stroke="#74c0fc" stroke-width="3"/>
+    <path d="M36 76 h42 M58 42 v70" stroke="#ffffff" stroke-width="3"/>
+    <rect x="88" y="44" width="32" height="80" rx="6" fill="#f1f3f5" stroke="#adb5bd" stroke-width="3"/>
+    <path d="M88 74 h32 M112 54 v12 M112 84 v16" stroke="#868e96" stroke-width="3" stroke-linecap="round"/>
+    <rect x="34" y="122" width="132" height="28" rx="5" fill="#ff922b"/>
+    <rect x="42" y="132" width="34" height="18" rx="3" fill="#fff4e6"/><rect x="86" y="132" width="34" height="18" rx="3" fill="#fff4e6"/>
+    <circle cx="140" cy="132" r="7" fill="#343a40"/><circle cx="158" cy="132" r="7" fill="#343a40"/>
+    <path d="M130 114 h38 M136 104 h26" stroke="#e03131" stroke-width="5" stroke-linecap="round"/>
+    <path d="M140 96 q-6 -8 0 -14 M154 96 q6 -8 0 -14" stroke="#adb5bd" stroke-width="3" fill="none" stroke-linecap="round"/>`, '#fff5f5'),
   garden: wrap(`${shadow(100, 172, 54)}
-    <rect x="20" y="130" width="160" height="34" rx="10" fill="#51cf66"/>
-    <g fill="#ffd8a8" stroke="#d9480f" stroke-width="2">
-      <rect x="40" y="90" width="14" height="46" rx="3"/>
-      <rect x="65" y="90" width="14" height="46" rx="3"/>
-      <rect x="90" y="90" width="14" height="46" rx="3"/>
-      <rect x="115" y="90" width="14" height="46" rx="3"/>
-      <rect x="140" y="90" width="14" height="46" rx="3"/>
-      <rect x="34" y="106" width="128" height="10" rx="2"/>
-    </g>
-    <circle cx="56" cy="140" r="10" fill="#ff6b6b"/><circle cx="56" cy="140" r="4" fill="#ffd43b"/>
-    <circle cx="136" cy="140" r="10" fill="#f06595"/><circle cx="136" cy="140" r="4" fill="#ffd43b"/>
-    <g transform="translate(90, 56)">
-      <circle cx="0" cy="0" r="5" fill="#74c0fc"/>
-      <circle cx="-6" cy="-4" r="5" fill="#ff8787"/><circle cx="6" cy="-4" r="5" fill="#ff8787"/>
-    </g>`, '#ebfbee'),
-
-  // Toys
+    <circle cx="158" cy="42" r="18" fill="#ffd43b"/>
+    <path d="M24 142 q76 -24 152 0 v24 H24z" fill="#b97a46"/>
+    <path d="M28 150 q72 -18 144 0 M34 160 q66 -14 132 0" stroke="#8c5828" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <g stroke="#2f9e44" stroke-width="5" stroke-linecap="round"><path d="M62 142 V92"/><path d="M104 142 V76"/><path d="M142 142 V98"/></g>
+    <g fill="#51cf66"><ellipse cx="50" cy="122" rx="14" ry="7" transform="rotate(25 50 122)"/><ellipse cx="116" cy="112" rx="14" ry="7" transform="rotate(-25 116 112)"/></g>
+    <g fill="#f06595"><circle cx="62" cy="84" r="13"/><circle cx="48" cy="92" r="13"/><circle cx="76" cy="92" r="13"/><circle cx="62" cy="100" r="13"/></g>
+    <circle cx="62" cy="92" r="9" fill="#ffd43b"/>
+    <g fill="#ff8787"><circle cx="104" cy="66" r="14"/><circle cx="88" cy="78" r="14"/><circle cx="120" cy="78" r="14"/><circle cx="104" cy="88" r="14"/></g>
+    <circle cx="104" cy="77" r="10" fill="#fff3bf"/>
+    <g fill="#ffd43b"><circle cx="142" cy="88" r="12"/><circle cx="130" cy="98" r="12"/><circle cx="154" cy="98" r="12"/><circle cx="142" cy="108" r="12"/></g>
+    <circle cx="142" cy="98" r="8" fill="#f76707"/>
+    <path d="M28 112 h24 v22 h-24z M52 116 q14 0 12 10 q-2 8 -12 6" fill="#74c0fc" stroke="#1971c2" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M30 112 q10 -16 20 0" stroke="#1971c2" stroke-width="3" fill="none"/>`, '#ebfbee'),
   ball: wrap(`${shadow(100, 168, 44)}
     <circle cx="100" cy="104" r="46" fill="#ffd43b"/>
     <path d="M100 58 a46 46 0 0 1 0 92 a32 32 0 0 1 0 -92z" fill="#e03131"/>
@@ -811,20 +880,19 @@ const n2: Record<string, string> = {
 
   // Nature
   sun: wrap(`${shadow(100, 168, 48)}
-    <circle cx="100" cy="100" r="36" fill="#ffd43b"/>
-    <g stroke="#fcc419" stroke-width="8" stroke-linecap="round">
-      <path d="M100 36 v-16"/><path d="M100 164 v16"/><path d="M36 100 h-16"/><path d="M164 100 h16"/>
-      <path d="M54 54 l-12 -12"/><path d="M146 54 l12 -12"/><path d="M54 146 l-12 12"/><path d="M146 146 l12 12"/>
+    <circle cx="100" cy="100" r="38" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+    <g stroke="#f4b942" stroke-width="9" stroke-linecap="round">
+      <path d="M100 38 V20"/><path d="M100 180 v-18"/><path d="M38 100 H20"/><path d="M180 100 h-18"/>
+      <path d="M56 56 L42 42"/><path d="M144 56 l14 -14"/><path d="M56 144 l-14 14"/><path d="M144 144 l14 14"/>
     </g>
-    <circle cx="88" cy="94" r="5" fill="#e8590c"/><circle cx="112" cy="94" r="5" fill="#e8590c"/>
-    <path d="M88 108 q12 10 24 0" stroke="#e8590c" stroke-width="4" fill="none" stroke-linecap="round"/>`, '#fff9db'),
-
+    <circle cx="86" cy="92" r="9" fill="#ffe066" opacity="0.8"/>`, '#fff9db'),
   cloud: wrap(`${shadow(100, 168, 48)}
-    <g fill="#fff" stroke="#dee2e6" stroke-width="3">
+    <g fill="#f8f9fa" stroke="#868e96" stroke-width="4">
       <ellipse cx="100" cy="112" rx="50" ry="28"/>
       <circle cx="72" cy="96" r="24"/><circle cx="106" cy="82" r="28"/><circle cx="134" cy="100" r="22"/>
-    </g>`, '#e7f5ff'),
-
+    </g>
+    <circle cx="84" cy="108" r="4" fill="#495057"/><circle cx="116" cy="108" r="4" fill="#495057"/>
+    <path d="M88 122 q12 10 24 0" stroke="#495057" stroke-width="3.5" fill="none" stroke-linecap="round"/>`, '#d0ebff'),
   rain: wrap(`${shadow(100, 168, 48)}
     <g fill="#adb5bd">
       <ellipse cx="100" cy="80" rx="46" ry="26"/>
@@ -863,21 +931,19 @@ const n2: Record<string, string> = {
     ${starSvg(100, 102, 52, '#fcc419')}`, '#fff9db'),
 
   moon: wrap(`${shadow(100, 168, 44)}
-    <path d="M128 42 a60 60 0 1 0 28 114 a48 48 0 1 1 -28 -114z" fill="#ffd43b"/>
-    <path d="M142 56 l-18 -18 l-6 24z" fill="#4dabf7"/>
-    <circle cx="118" cy="38" r="4" fill="#fff"/>
-    <g fill="#ffd43b"><circle cx="152" cy="80" r="3"/><circle cx="58" cy="136" r="4"/></g>`, '#e7f5ff'),
-
-  sunny: wrap(`${shadow(100, 168, 48)}
-    <circle cx="100" cy="100" r="38" fill="#ffd43b"/>
-    <g stroke="#fcc419" stroke-width="7" stroke-linecap="round">
-      <path d="M100 34 v-16"/><path d="M100 166 v16"/><path d="M34 100 h-16"/><path d="M166 100 h16"/>
-      <path d="M52 52 l-12 -12"/><path d="M148 52 l12 -12"/><path d="M52 148 l-12 12"/><path d="M148 148 l12 12"/>
-    </g>
-    <circle cx="86" cy="94" r="5" fill="#e8590c"/><circle cx="114" cy="94" r="5" fill="#e8590c"/>
-    <circle cx="76" cy="106" r="6" fill="#ffa94d" opacity="0.6"/><circle cx="124" cy="106" r="6" fill="#ffa94d" opacity="0.6"/>
-    <path d="M86 108 q14 12 28 0" stroke="#e8590c" stroke-width="4" fill="none" stroke-linecap="round"/>`, '#fff9db'),
-
+    <path d="M132 38 a62 62 0 1 0 28 116 a50 50 0 1 1 -28 -116z" fill="#ffd43b" stroke="#f08c00" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M70 92 q7 5 14 0" stroke="#8c5828" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M72 112 q10 8 20 0" stroke="#8c5828" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <g fill="#f4b942"><path d="M152 48 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 l7 -3z"/><path d="M46 62 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2z"/><circle cx="154" cy="102" r="4"/></g>`, '#e7f5ff'),
+  sunny: wrap(`${shadow(100, 172, 48)}
+    <circle cx="100" cy="76" r="32" fill="#ffd43b" stroke="#f08c00" stroke-width="3"/>
+    <g stroke="#f4b942" stroke-width="7" stroke-linecap="round"><path d="M100 32 V16"/><path d="M56 76 H38"/><path d="M144 76 h18"/><path d="M68 44 L56 32"/><path d="M132 44 l12 -12"/></g>
+    <circle cx="90" cy="72" r="4" fill="#e8590c"/><circle cx="110" cy="72" r="4" fill="#e8590c"/>
+    <path d="M88 86 q12 10 24 0" stroke="#e8590c" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    <path d="M24 154 q76 -44 152 0 v18 H24z" fill="#8ce99a"/>
+    <path d="M140 154 v-38" stroke="#2f9e44" stroke-width="5" stroke-linecap="round"/>
+    <g fill="#f06595"><circle cx="140" cy="106" r="10"/><circle cx="128" cy="114" r="10"/><circle cx="152" cy="114" r="10"/><circle cx="140" cy="122" r="10"/></g>
+    <circle cx="140" cy="114" r="7" fill="#ffd43b"/>`, '#fff9db'),
   windy: wrap(`${shadow(100, 168, 48)}
     <g stroke="#74c0fc" stroke-width="6" fill="none" stroke-linecap="round">
       <path d="M40 80 h70 q18 0 18 -16 q0 -16 -18 -16 q-14 0 -14 12"/>
@@ -914,19 +980,19 @@ const n2: Record<string, string> = {
     <path d="M98 58 q4 4 8 0" stroke="#212529" stroke-width="2" fill="none" stroke-linecap="round"/>`, '#fff9db'),
 
   goodbye: wrap(`${shadow(100, 168, 44)}
-    <path d="M92 136 v-34 a6 6 0 0 1 12 0 v24 a6 6 0 0 1 12 0 v-28 a6 6 0 0 1 12 0 v28 a6 6 0 0 1 12 0 v-22 a6 6 0 0 1 12 0 v34 q0 24 -24 24 h-6 q-20 0 -20 -24z" fill="#ffd8b8" stroke="#e0a878" stroke-width="3"/>
-    <rect x="42" y="98" width="28" height="34" rx="6" fill="#845ef7"/>
-    <path d="M50 98 v-10 a6 6 0 0 1 12 0 v10" stroke="#7048e8" stroke-width="3" fill="none"/>
-    <path d="M128 72 q14 14 0 28 M140 64 q20 20 0 40" stroke="#adb5bd" stroke-width="5" fill="none" stroke-linecap="round"/>`, '#f3f0ff'),
-
+    <path d="M70 146 v-38 a6 6 0 0 1 12 0 v26 a6 6 0 0 1 12 0 v-32 a6 6 0 0 1 12 0 v32 a6 6 0 0 1 12 0 v-26 a6 6 0 0 1 12 0 v40 q0 24 -24 24 h-6 q-20 0 -20 -24z" fill="#ffd8b8" stroke="#e0a878" stroke-width="3"/>
+    <path d="M42 92 q-12 16 0 32 M128 76 q14 14 0 28 M140 66 q20 20 0 40" stroke="#f08c00" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <rect x="112" y="30" width="70" height="42" rx="14" fill="#ffffff" stroke="#9775fa" stroke-width="3"/>
+    <path d="M126 70 l-8 12 l20 -12" fill="#ffffff" stroke="#9775fa" stroke-width="3" stroke-linejoin="round"/>
+    <text x="147" y="59" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-size="22" font-weight="800" fill="#7048e8">Bye!</text>`, '#f3f0ff'),
   please: wrap(`${shadow(100, 168, 44)}
-    <path d="M88 78 C 88 56 100 56 100 78 v44 h-12z" fill="#ffd8b8" stroke="#e0a878" stroke-width="2"/>
-    <path d="M112 78 C 112 56 100 56 100 78 v44 h12z" fill="#ffd8b8" stroke="#e0a878" stroke-width="2"/>
-    <circle cx="84" cy="50" r="7" fill="#212529"/><circle cx="86" cy="48" r="2.5" fill="#fff"/>
-    <circle cx="116" cy="50" r="7" fill="#212529"/><circle cx="118" cy="48" r="2.5" fill="#fff"/>
-    <path d="M94 62 q6 4 12 0" stroke="#e03131" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-    <g fill="#ffd43b"><path d="M54 74 l2 4 l4 2 l-4 2 l-2 4 l-2 -4 l-4 -2 l4 -2z"/><path d="M146 74 l2 4 l4 2 l-4 2 l-2 4 l-2 -4 l-4 -2 l4 -2z"/></g>`, '#fff9db'),
-
+    <rect x="48" y="92" width="104" height="62" rx="12" fill="#ffd43b" stroke="#f08c00" stroke-width="4"/>
+    <rect x="42" y="82" width="116" height="22" rx="8" fill="#fcc419" stroke="#f08c00" stroke-width="4"/>
+    <path d="M100 82 v72" stroke="#f76707" stroke-width="8"/>
+    <path d="M100 82 C70 66 62 44 80 40 C92 38 100 54 100 66 C100 54 108 38 120 40 C138 44 130 66 100 82Z" fill="#ff6b6b" stroke="#e03131" stroke-width="3"/>
+    <path d="M40 148 q-12 -10 -20 0 M160 148 q12 -10 20 0" stroke="#ffd8b8" stroke-width="12" stroke-linecap="round"/>
+    <rect x="24" y="24" width="88" height="40" rx="14" fill="#ffffff" stroke="#f08c00" stroke-width="3"/>
+    <text x="68" y="52" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-size="20" font-weight="800" fill="#d9480f">Please!</text>`, '#fff9db'),
   thankyou: wrap(`${shadow(100, 168, 48)}
     <rect x="58" y="96" width="84" height="60" rx="8" fill="#ff6b6b"/>
     <rect x="52" y="86" width="96" height="18" rx="5" fill="#fa5252"/>
@@ -985,21 +1051,23 @@ const n3: Record<string, string> = {
     <ellipse cx="60" cy="116" rx="8" ry="12" fill="#ffd8b8"/><ellipse cx="140" cy="116" rx="8" ry="12" fill="#ffd8b8"/>`, '#f3f0ff'),
 
   tired: wrap(`${shadow(100, 168, 48)}
-    <circle cx="100" cy="102" r="48" fill="#ffd8b8"/>
-    <path d="M74 94 q8 6 16 0 M110 94 q8 6 16 0" stroke="#5c3818" stroke-width="4.5" fill="none" stroke-linecap="round"/>
-    <ellipse cx="100" cy="122" rx="12" ry="10" fill="#8c5828"/>
-    <g fill="#339af0" font-family="'Baloo 2',sans-serif" font-weight="800">
-      <text x="134" y="66" font-size="20">z</text><text x="148" y="50" font-size="28">Z</text>
-    </g>`, '#fff4e6'),
-
+    <circle cx="100" cy="102" r="48" fill="#ffd8b8" stroke="#e0a878" stroke-width="3"/>
+    <path d="M68 82 q12 -8 24 0 M108 82 q12 -8 24 0" stroke="#8c5828" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <path d="M70 94 q10 6 20 0 M110 94 q10 6 20 0" stroke="#5c3818" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <path d="M70 102 q10 5 20 0 M110 102 q10 5 20 0" stroke="#9775fa" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.65"/>
+    <ellipse cx="100" cy="126" rx="14" ry="18" fill="#8c5828"/>
+    <ellipse cx="100" cy="134" rx="8" ry="5" fill="#ff8787"/>
+    <path d="M42 142 q-14 -8 -20 4 M158 142 q14 -8 20 4" stroke="#ffd8b8" stroke-width="10" stroke-linecap="round"/>`, '#fff4e6'),
   hungry: wrap(`${shadow(100, 168, 48)}
-    <circle cx="100" cy="102" r="48" fill="#ffd43b"/>
-    <circle cx="82" cy="92" r="6.5" fill="#212529"/><circle cx="118" cy="92" r="6.5" fill="#212529"/>
-    <ellipse cx="100" cy="120" rx="16" ry="12" fill="#c92a2a"/>
-    <path d="M94 126 q12 16 20 0z" fill="#ff8787"/>
-    <ellipse cx="144" cy="46" rx="16" ry="12" fill="#fff" stroke="#adb5bd" stroke-width="2"/>
-    <circle cx="144" cy="46" r="6" fill="#ff6b6b"/>`, '#fff9db'),
-
+    <circle cx="92" cy="108" r="46" fill="#ffd43b" stroke="#f08c00" stroke-width="3"/>
+    <circle cx="76" cy="98" r="5" fill="#212529"/><circle cx="106" cy="98" r="5" fill="#212529"/>
+    <path d="M78 124 q14 -10 28 0" stroke="#c92a2a" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <path d="M54 142 q-10 8 -18 0 M112 142 q10 8 18 0" stroke="#f08c00" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <circle cx="150" cy="42" r="24" fill="#ffffff" stroke="#adb5bd" stroke-width="3"/>
+    <circle cx="128" cy="70" r="6" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+    <circle cx="150" cy="44" r="14" fill="#ff4d4f"/>
+    <path d="M150 30 q0 -8 6 -10" stroke="#5c3818" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M154 24 q10 -6 14 2 q-8 6 -14 -2z" fill="#51cf66"/>`, '#fff9db'),
   love: wrap(`${shadow(100, 168, 48)}
     <circle cx="100" cy="102" r="48" fill="#ffc9c9"/>
     <path d="M78 88 q-6 -8 2 -12 q6 -3 8 4 q2 -7 8 -4 q8 4 2 12 l-10 10z" fill="#e03131"/>
@@ -1009,15 +1077,13 @@ const n3: Record<string, string> = {
 
   // Daily
   brush: wrap(`${shadow(100, 168, 48)}
-    <rect x="42" y="104" width="76" height="12" rx="4" fill="#339af0"/>
-    <rect x="110" y="96" width="36" height="24" rx="4" fill="#1864ab"/>
-    <g stroke="#fff" stroke-width="3" stroke-linecap="round">
-      <path d="M116 96 v-10"/><path d="M124 96 v-10"/><path d="M132 96 v-10"/><path d="M140 96 v-10"/>
-    </g>
-    <path d="M114 84 q16 -8 32 0" fill="#69db7c"/>
-    <ellipse cx="100" cy="136" rx="20" ry="16" fill="#fff" stroke="#ced4da" stroke-width="2"/>
-    <g fill="#ffd43b"><path d="M152 70 l2 4 l4 2 l-4 2 l-2 4 l-2 -4 l-4 -2 l4 -2z"/></g>`, '#e7f5ff'),
-
+    <path d="M46 70 q54 -30 108 0 v50 q-54 44 -108 0z" fill="#ff8787" stroke="#e64980" stroke-width="3"/>
+    <path d="M58 88 q42 -20 84 0 v28 q-42 28 -84 0z" fill="#ffffff" stroke="#dee2e6" stroke-width="2"/>
+    <path d="M100 80 v52" stroke="#dee2e6" stroke-width="2"/>
+    <rect x="112" y="38" width="18" height="76" rx="8" fill="#339af0" transform="rotate(-28 121 76)"/>
+    <rect x="104" y="30" width="34" height="22" rx="7" fill="#1864ab" transform="rotate(-28 121 41)"/>
+    <g stroke="#ffffff" stroke-width="3" stroke-linecap="round"><path d="M108 48 l-8 8"/><path d="M118 44 l-8 8"/><path d="M128 40 l-8 8"/></g>
+    <circle cx="142" cy="122" r="5" fill="#74c0fc"/><circle cx="156" cy="102" r="4" fill="#74c0fc"/><circle cx="146" cy="88" r="3" fill="#74c0fc"/>`, '#e7f5ff'),
   wash: wrap(`${shadow(100, 168, 48)}
     <path d="M84 56 h32 v16 h-8 v8 h-16 v-8 h-8z" fill="#adb5bd"/>
     <path d="M100 80 v26" stroke="#339af0" stroke-width="6" stroke-linecap="round"/>
@@ -1253,17 +1319,13 @@ const n3: Record<string, string> = {
     <path d="M90 124 q10 8 20 0" stroke="#212529" stroke-width="3" fill="none" stroke-linecap="round"/>`, '#fff4e6'),
 
   snake: wrap(`${shadow(100, 168, 48)}
-    <path d="M50 146 c-14 -10 -4 -30 18 -26 c24 4 48 -14 68 -6 c20 8 20 28 4 34 c-22 8 -66 8 -90 -2 z" fill="#51cf66"/>
-    <path d="M60 144 c20 6 54 6 72 -2" stroke="#ffd43b" stroke-width="6" fill="none" stroke-linecap="round"/>
-    <path d="M88 126 c-6 -18 6 -42 20 -44 c16 -2 24 14 16 36 z" fill="#40c057"/>
-    <ellipse cx="106" cy="84" rx="20" ry="16" fill="#51cf66"/>
-    <circle cx="68" cy="132" r="3.5" fill="#ffd43b"/><circle cx="120" cy="136" r="3.5" fill="#ffd43b"/>
-    <circle cx="102" cy="80" r="6.5" fill="#fff"/><circle cx="104" cy="81" r="3.5" fill="#212529"/><circle cx="105" cy="79" r="1.5" fill="#fff"/>
-    <circle cx="118" cy="80" r="5.5" fill="#fff"/><circle cx="119" cy="81" r="3" fill="#212529"/><circle cx="120" cy="79" r="1.2" fill="#fff"/>
-    <circle cx="96" cy="90" r="4.5" fill="#ffb3c1" opacity="0.6"/>
-    <path d="M102 90 q8 5 16 0" stroke="#2b8a3e" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-    <path d="M124 88 l10 0 l4 -4 m-4 4 l4 4" stroke="#ff6b6b" stroke-width="2.5" fill="none" stroke-linecap="round"/>`, '#ebfbee'),
-
+    <path d="M42 148 C18 124 54 104 88 122 C122 140 168 132 158 106 C150 84 104 102 110 72" stroke="#2f9e44" stroke-width="28" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M42 148 C18 124 54 104 88 122 C122 140 168 132 158 106 C150 84 104 102 110 72" stroke="#51cf66" stroke-width="20" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M42 148 C18 124 54 104 88 122 C122 140 168 132 158 106" stroke="#ffd43b" stroke-width="4" stroke-dasharray="8 10" fill="none" stroke-linecap="round"/>
+    <ellipse cx="116" cy="64" rx="27" ry="18" fill="#51cf66" stroke="#2f9e44" stroke-width="3" transform="rotate(12 116 64)"/>
+    <circle cx="124" cy="58" r="6" fill="#ffffff"/><circle cx="126" cy="59" r="3" fill="#212529"/><circle cx="127" cy="57" r="1.2" fill="#ffffff"/>
+    <path d="M140 70 h14 l6 -5 m-6 5 l6 5" stroke="#ff6b6b" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <circle cx="102" cy="70" r="4" fill="#ffb3c1" opacity="0.65"/>`, '#ebfbee'),
   bear: wrap(`${shadow(100, 168, 48)}
     <circle cx="70" cy="64" r="16" fill="#7a4a12"/><circle cx="70" cy="64" r="8" fill="#deb887"/>
     <circle cx="130" cy="64" r="16" fill="#7a4a12"/><circle cx="130" cy="64" r="8" fill="#deb887"/>
@@ -1273,20 +1335,19 @@ const n3: Record<string, string> = {
     <ellipse cx="100" cy="102" rx="6.5" ry="5" fill="#212529"/>
     <path d="M92 112 q8 6 16 0" stroke="#212529" stroke-width="3" fill="none" stroke-linecap="round"/>`, '#fff4e6'),
 
-  giraffe: wrap(`${shadow(100, 168, 48)}
-    <rect x="88" y="70" width="24" height="78" rx="10" fill="#ffd43b"/>
-    <circle cx="100" cy="62" r="26" fill="#ffd43b"/>
-    <ellipse cx="78" cy="46" rx="6" ry="12" fill="#ffd43b" transform="rotate(-20 78 46)"/>
-    <ellipse cx="122" cy="46" rx="6" ry="12" fill="#ffd43b" transform="rotate(20 122 46)"/>
-    <circle cx="86" cy="38" r="5" fill="#a66e38"/><circle cx="114" cy="38" r="5" fill="#a66e38"/>
-    <ellipse cx="100" cy="74" rx="18" ry="12" fill="#ffe8cc"/>
-    <circle cx="88" cy="60" r="5.5" fill="#212529"/><circle cx="90" cy="58" r="2" fill="#ffffff"/>
-    <circle cx="112" cy="60" r="5.5" fill="#212529"/><circle cx="114" cy="58" r="2" fill="#ffffff"/>
-    <circle cx="94" cy="74" r="2.5" fill="#a66e38"/><circle cx="106" cy="74" r="2.5" fill="#a66e38"/>
-    <path d="M94 80 q6 4 12 0" stroke="#a66e38" stroke-width="2" fill="none" stroke-linecap="round"/>
-    <circle cx="96" cy="98" r="6" fill="#d97706"/><circle cx="106" cy="118" r="7" fill="#d97706"/>
-    <circle cx="94" cy="138" r="5" fill="#d97706"/>`, '#fff9db'),
-
+  giraffe: wrap(`${shadow(100, 172, 48)}
+    <ellipse cx="92" cy="126" rx="42" ry="26" fill="#ffd43b" stroke="#d97706" stroke-width="3"/>
+    <path d="M112 116 Q128 88 128 56" stroke="#ffd43b" stroke-width="24" stroke-linecap="round"/>
+    <path d="M112 116 Q128 88 128 56" stroke="#d97706" stroke-width="3" stroke-dasharray="7 12" fill="none" stroke-linecap="round"/>
+    <ellipse cx="132" cy="48" rx="25" ry="18" fill="#ffd43b" stroke="#d97706" stroke-width="3" transform="rotate(10 132 48)"/>
+    <path d="M120 32 v-14 M142 32 v-14" stroke="#a66e38" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="120" cy="16" r="5" fill="#a66e38"/><circle cx="142" cy="16" r="5" fill="#a66e38"/>
+    <path d="M112 28 l-14 -8 l4 16z" fill="#ffd43b" stroke="#d97706" stroke-width="2"/>
+    <circle cx="140" cy="44" r="5" fill="#212529"/><circle cx="142" cy="42" r="1.8" fill="#ffffff"/>
+    <ellipse cx="154" cy="56" rx="12" ry="8" fill="#ffe8cc"/><circle cx="158" cy="54" r="2" fill="#a66e38"/>
+    <path d="M64 144 v22 M88 148 v18 M112 144 v22 M128 138 v28" stroke="#d97706" stroke-width="9" stroke-linecap="round"/>
+    <path d="M52 118 q-18 4 -14 24" stroke="#a66e38" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <g fill="#d97706"><circle cx="76" cy="120" r="7"/><circle cx="98" cy="132" r="6"/><circle cx="118" cy="92" r="5"/><circle cx="126" cy="72" r="5"/></g>`, '#fff9db'),
   penguin: wrap(`${shadow(100, 168, 48)}
     <ellipse cx="100" cy="106" rx="42" ry="50" fill="#212529"/>
     <ellipse cx="100" cy="116" rx="28" ry="38" fill="#ffffff"/>
@@ -1346,6 +1407,10 @@ const scenePark = wrap(`${shadow(100, 180, 60)}
     <circle cx="40" cy="44" r="16" fill="#ffd43b"/>
     <path d="M120 140 v-40" stroke="#8b5a2b" stroke-width="8"/>
     <circle cx="120" cy="84" r="26" fill="#51cf66"/><circle cx="100" cy="96" r="18" fill="#69db7c"/><circle cx="140" cy="96" r="18" fill="#69db7c"/>`, '#e7f5ff');
+
+export function hasWordArt(id: string): boolean {
+  return Object.prototype.hasOwnProperty.call(art, id);
+}
 
 export function wordArt(id: string): string {
   return art[id] ?? sceneFarm;

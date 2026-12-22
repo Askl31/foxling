@@ -12,9 +12,10 @@
  *  - chaque histoire générée est validée contre la liste blanche du curriculum avant écriture ;
  *  - en cas de lexique invalide, on régénère (max 3 tentatives) puis on échoue proprement.
  */
-import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
+import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { TITLES, createAllowed, pageFor, parseOptions, parseWords, shuffle } from './story-utils.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const KEY = process.env.MISTRAL_API_KEY;
@@ -24,9 +25,10 @@ if (!KEY) {
 }
 
 const curriculum = readFileSync(join(root, 'src/content/curriculum.ts'), 'utf-8');
-const wordIds = [...curriculum.matchAll(/w[23]?\('([^']+)'/g)].map((m) => m[1]);
-const STOP = new Set(['the', 'a', 'an', 'is', 'are', 'am', 'he', 'she', 'it', 'and', 'to', 'foxy', 'what', 'does', 'do', 'sees', 'see', 'find', 'finds', 'findss', 'likes', 'like', 'i', 'you', 'we', 'my', 'your', 'this', 'that', 'here', 'on', 'in', 'at', 'of', 'with', 'or', 'not', 'now', 'up', 'down', 'all', 'too', 'so', 'oh', 'yes', 'no', 'bye', 'hi', 'hello', 'thank', 'please', 'sorry', 'who', 'how', 'many', 'color', 'look', 'touch', 'count', 'say', 'says', 'go', 'goes', 'has', 'have', 'want', 'wants', 'like', 'likes', 'yummy', 'yum', 'beep', 'choo', 'roar', 'rawr', 'ribbit', 'plip', 'plop', 'big', 'small', 'soft', 'warm', 'good', 'night', 'fine', 'friend', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']);
-const ALLOWED_BASE = new Set([...wordIds, ...STOP]);
+const words = parseWords(curriculum);
+const wordIds = words.map((word) => word.id);
+const wordById = new Map(words.map((word) => [word.id, word]));
+const ALLOWED_BASE = createAllowed(words);
 
 const SYSTEM = `You write interactive stories for children aged 4-6 learning English. Rules: only use words from the allowed list; 4-6 pages; max 6 words per sentence; present simple; repetitive Brown-Bear structure; use the child name twice; each page but the last ends with a question (2-3 choices, one correct); imageHint from the allowed image list. Output STRICT JSON: {"title":string,"pages":[{"text":string,"imageHint":string,"question":{"prompt":string,"choices":string[],"answerIndex":number}|null}]}`;
 
@@ -66,7 +68,7 @@ async function genOne(theme, name, passions, attempt) {
     body: JSON.stringify({
       model: 'mistral-small-latest',
       messages: [
-        { role: 'system', content: `Pick 3 to 4 items from the CANDIDATES list and return STRICT JSON only: {"actors": string[], "twist": string}. twist must be one of: "sees", "likes", "finds". No commentary.` },
+        { role: 'system', content: `Pick 3 to 4 items from the CANDIDATES list and return STRICT JSON only: {"actors": string[]}. No commentary.` },
         { role: 'user', content: `CANDIDATES: ${actors.join(', ')}\nChild passions: ${passions.join(', ') || 'none'}\nTheme: ${theme}\nJSON only.` },
       ],
       temperature: 0,
@@ -87,70 +89,60 @@ async function genOne(theme, name, passions, attempt) {
   const raw = data.choices[0]?.message?.content ?? '{}';
   let picked;
   try { picked = JSON.parse(raw); } catch { picked = null; }
-  const validActors = Array.isArray(picked?.actors) ? picked.actors.filter((a) => ALLOWED_BASE.has(String(a))) : [];
-  if (validActors.length < 3) {
+  const validActors = Array.isArray(picked?.actors)
+    ? [...new Set(picked.actors.map(String))].filter((id) => wordById.has(id))
+    : [];
+  const chars = validActors.slice(0, 4);
+  if (chars.length < 3) {
     if (attempt < 3) return genOne(theme, name, passions, attempt + 1);
     throw new Error('LLM: acteurs invalides');
   }
-  const twist = ['sees', 'likes', 'finds'].includes(picked?.twist) ? picked.twist : 'sees';
-  const chars = [...new Set(validActors)].slice(0, 4);
-
-  const UNCOUNTABLE_OR_PLURAL = new Set([
-    'hair', 'teeth', 'feet', 'eyes', 'ears', 'arms', 'hands', 'legs',
-    'water', 'milk', 'bread', 'cheese', 'juice', 'blocks', 'shoes', 'socks', 'sheep',
-    'red', 'blue', 'yellow', 'green', 'orange', 'purple', 'pink', 'black', 'white', 'brown',
-    'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
-  ]);
-  const art = (id) => {
-    if (UNCOUNTABLE_OR_PLURAL.has(id)) return id;
-    if (/^[aeiou]/i.test(id)) return `an ${id}`;
-    return `a ${id}`;
-  };
-  const pages = [];
-  chars.forEach((c, i) => {
-    const next = chars[(i + 1) % chars.length];
-    const t = i % 2 === 0
-      ? `${name} ${twist} ${art(c)}. What do you ${twist === 'sees' ? 'see' : twist === 'likes' ? 'like' : 'find'}?`
-      : `Look! ${name} ${twist}s ${art(c)}!`;
-    const distractor1 = next;
-    const distractor2 = chars[(i + 2) % chars.length] ?? chars.find((x) => x !== c && x !== next) ?? 'cat';
-    const rawChoices = [c, distractor1, distractor2].filter((v, idx, arr) => arr.indexOf(v) === idx).slice(0, 3);
-    const shuffledChoices = [...rawChoices].sort(() => Math.random() - 0.5);
-    const answerIndex = shuffledChoices.indexOf(c);
-    pages.push({
-      text: t,
-      imageHint: c,
-      question: { prompt: `What do you ${twist === 'sees' ? 'see' : twist === 'likes' ? 'like' : 'find'}?`, choices: shuffledChoices, answerIndex },
-    });
+  const pages = chars.map((id) => {
+    const word = words.find((candidate) => candidate.id === id);
+    if (!word) throw new Error(`Mot inconnu: ${id}`);
+    const { text, prompt } = pageFor(word, name, Math.random);
+    const distractors = chars.filter((candidate) => candidate !== id);
+    const choices = shuffle([id, ...distractors], Math.random).slice(0, 3);
+    if (!choices.includes(id)) choices[0] = id;
+    return {
+      text,
+      imageHint: id,
+      question: { prompt, choices, answerIndex: choices.indexOf(id) },
+    };
   });
   pages.push({ text: `Bye bye, ${name}!`, imageHint: 'foxy', question: null });
-  const story = { id: `llm-${theme}-${Date.now()}-${Math.floor(Math.random() * 1e6)}`, theme, title: `${name} ${twist}s…`, pages };
+  const title = (TITLES[theme] ?? '{name} plays!').split('{name}').join(name);
+  const story = { id: `llm-${theme}-${Date.now()}-${Math.floor(Math.random() * 1e6)}`, theme, title, pages };
   const v = validateStoryJSON(JSON.stringify({ pages: story.pages }), name);
   if (v.error) throw new Error(v.error);
   return story;
 }
 
 function themeOf(id) {
-  const m = curriculum.match(new RegExp("w[23]?\\('" + id + "',\\s*'[^']+',\\s*'([^']+)'"));
-  return m ? m[1] : 'farm';
+  return wordById.get(id)?.theme ?? '';
 }
 
 async function main() {
   const [, , cmd, ...rest] = process.argv;
-  const opt = Object.fromEntries(rest.filter((a, i) => rest[i - 1]?.startsWith('--')).map((a, i) => [a.replace(/^--/, ''), rest[rest.indexOf(a) + 1] && !rest[rest.indexOf(a) + 1].startsWith('--') ? rest[rest.indexOf(a) + 1] : true]));
+  const opt = parseOptions(rest);
   if (cmd === 'stories') {
     const count = Number(opt.count ?? 20);
-    const themes = String(opt.themes ?? 'farm,colors,numbers,body,actions,food,family,home,toys,nature,politeness,emotions,vehicles,wild').split(',');
-    const name = String(opt.name ?? 'Foxy');
-    const passions = String(opt.passions ?? '').split(',').filter(Boolean);
-    const out = join(root, String(opt.out ?? 'src/content/generated-stories.json'));
+    if (!Number.isInteger(count) || count < 1 || count > 100 || typeof opt.count === 'boolean') {
+      throw new Error('--count doit être un entier entre 1 et 100');
+    }
+    const themes = String(opt.themes ?? 'farm,colors,numbers,body,actions,food,family,home,toys,nature,politeness,emotions,vehicles,wild').split(',').map((theme) => theme.trim()).filter(Boolean);
+    if (!themes.length || typeof opt.themes === 'boolean') throw new Error('--themes attend au moins un thème');
+    const name = String(opt.name ?? 'Foxy').trim() || 'Foxy';
+    const passions = String(opt.passions ?? '').split(',').map((passion) => passion.trim()).filter(Boolean);
+    if (typeof opt.out === 'boolean') throw new Error('--out attend un chemin');
+    const out = resolve(root, String(opt.out ?? 'src/content/generated-stories.json'));
     const stories = [];
     for (let i = 0; i < count; i++) {
       const theme = themes[i % themes.length];
       process.stdout.write(`[${i + 1}/${count}] thème=${theme}… `);
       try {
         const s = await genOne(theme, name, passions, 0);
-        stories.push({ id: `llm-${theme}-${i}`, theme, title: s.title, pages: s.pages });
+        stories.push({ id: s.id, theme, title: s.title, pages: s.pages });
         console.log('✅');
       } catch (e) {
         console.log(`⚠️ ${e.message}`);
@@ -170,9 +162,10 @@ async function main() {
   } else if (cmd === 'audio') {
     console.log('Génération audio (TTS Voxtral) : à lancer avec --out public/audio et une liste de textes.');
     console.log('Exemple : MISTRAL_API_KEY=... node scripts/generate-content.mjs audio --out public/audio --texts "cat,dog,duck"');
-    const texts = String(opt.texts ?? '').split(',').filter(Boolean);
-    const outDir = join(root, String(opt.out ?? 'public/audio'));
-    if (!texts.length) { console.error('❌ --texts vide'); process.exit(1); }
+    const texts = String(opt.texts ?? '').split(',').map((text) => text.trim()).filter(Boolean);
+    if (typeof opt.out === 'boolean') throw new Error('--out attend un chemin');
+    const outDir = resolve(root, String(opt.out ?? 'public/audio'));
+    if (!texts.length || typeof opt.texts === 'boolean') { console.error('❌ --texts vide'); process.exit(1); }
     mkdirSync(outDir, { recursive: true });
     for (const t of texts) {
       const res = await fetch('https://api.mistral.ai/v1/audio/speech', {

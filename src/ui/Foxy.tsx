@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react';
 import { foxySVG } from '../content/art';
 import { playTapSound } from '../speech/sfx';
 
@@ -23,14 +24,23 @@ export function Foxy({
     }
   };
 
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (onClick && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      handleClick();
+    }
+  };
+
   return (
     <div
       className={`foxy mood-${mood} ${isSpeaking ? 'foxy-talking' : ''} ${interactive || onClick ? 'foxy-interactive' : ''} ${className}`}
       style={{ width: size, height: size }}
       dangerouslySetInnerHTML={{ __html: foxySVG(mood) }}
-      aria-label={`Foxy the fox (${mood})`}
-      role="img"
+      aria-label={onClick ? `Foxy the fox (${mood}), activate to listen` : `Foxy the fox (${mood})`}
+      title={onClick ? 'Listen to Foxy' : undefined}
+      role={onClick ? 'button' : 'img'}
       onClick={onClick ? handleClick : undefined}
+      onKeyDown={onClick ? handleKeyDown : undefined}
       tabIndex={onClick ? 0 : undefined}
     />
   );

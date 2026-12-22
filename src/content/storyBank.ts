@@ -1,7 +1,7 @@
 import type { Story } from '../engine/types';
 
 /**
- * Banque d'histoires PRÉ-GÉNÉRÉES et commitées : utilisables 100 % offline,
+ * Banque d'histoires PRÉ-GÉNÉRÉES et commitées, embarquée dans le bundle :
  * zéro appel LLM pendant l'usage. Le placeholder {name} = prénom de l'enfant.
  * Lexique : uniquement mots du curriculum + mots-outils de la liste blanche + {name} (§8.1).
  * Règle §8.1 : phrase ≤ 6 mots, structure répétitive, question cliquable par page.
@@ -34,7 +34,7 @@ export const STORY_BANK: Story[] = [
     id: 'bank-colors-1', theme: 'colors', title: '{name} and colors',
     pages: [
       page('It is red! What color?', 'apple', { prompt: 'What color?', choices: ['red', 'blue'], answerIndex: 0 }),
-      page('It is blue! What color?', 'fish', { prompt: 'What color?', choices: ['red', 'blue'], answerIndex: 1 }),
+      page('It is blue! What color?', 'blue', { prompt: 'What color?', choices: ['red', 'blue'], answerIndex: 1 }),
       page('It is yellow! What color?', 'sun', { prompt: 'What color?', choices: ['yellow', 'blue'], answerIndex: 0 }),
       page('It is green! Bye bye!', 'frog'),
     ],
@@ -51,19 +51,21 @@ export const STORY_BANK: Story[] = [
   {
     id: 'bank-numbers-1', theme: 'numbers', title: 'Count with me',
     pages: [
-      page('One fish! How many?', 'fish', { prompt: 'How many?', choices: ['one', 'two'], answerIndex: 0 }),
-      page('Two ducks! How many?', 'duck', { prompt: 'How many?', choices: ['one', 'two'], answerIndex: 1 }),
-      page('Three birds! How many?', 'bird', { prompt: 'How many?', choices: ['three', 'two'], answerIndex: 0 }),
-      page('Four stars! Bye bye!', 'star'),
+      page('One fish! How many?', 'count-one-fish', { prompt: 'How many?', choices: ['one', 'two'], answerIndex: 0 }),
+      page('Two ducks! How many?', 'count-two-ducks', { prompt: 'How many?', choices: ['one', 'two'], answerIndex: 1 }),
+      page('Three birds! How many?', 'count-three-birds', { prompt: 'How many?', choices: ['three', 'two'], answerIndex: 0 }),
+      page('Four stars! Bye bye!', 'count-four-stars'),
     ],
   },
   {
     id: 'bank-numbers-2', theme: 'numbers', title: 'Five to ten',
     pages: [
-      page('Five apples! How many?', 'apple', { prompt: 'How many?', choices: ['four', 'five'], answerIndex: 1 }),
-      page('Six eggs! How many?', 'egg', { prompt: 'How many?', choices: ['six', 'five'], answerIndex: 0 }),
-      page('Seven, eight, nine, ten! How many?', 'star', { prompt: 'How many?', choices: ['nine', 'ten'], answerIndex: 1 }),
-      page('Ten stars! Bye bye!', 'moon'),
+      page('Five apples! How many?', 'count-five-apples', { prompt: 'How many?', choices: ['four', 'five'], answerIndex: 1 }),
+      page('Six eggs! How many?', 'count-six-eggs', { prompt: 'How many?', choices: ['six', 'five'], answerIndex: 0 }),
+      page('Seven stars! How many?', 'count-seven-stars', { prompt: 'How many?', choices: ['seven', 'eight'], answerIndex: 0 }),
+      page('Eight stars! How many?', 'count-eight-stars', { prompt: 'How many?', choices: ['seven', 'eight'], answerIndex: 1 }),
+      page('Nine stars! How many?', 'count-nine-stars', { prompt: 'How many?', choices: ['nine', 'ten'], answerIndex: 0 }),
+      page('Ten stars! Bye bye!', 'count-ten-stars'),
     ],
   },
   {
@@ -71,7 +73,7 @@ export const STORY_BANK: Story[] = [
     pages: [
       page('Touch your nose!', 'nose', { prompt: 'What do you touch?', choices: ['nose', 'ears'], answerIndex: 0 }),
       page('Clap your hands!', 'hands', { prompt: 'What do you clap?', choices: ['feet', 'hands'], answerIndex: 1 }),
-      page('Two eyes! One mouth! Count!', 'eyes', { prompt: 'How many eyes?', choices: ['two', 'one'], answerIndex: 0 }),
+      page('Two eyes! Count!', 'eyes', { prompt: 'How many eyes?', choices: ['two', 'one'], answerIndex: 0 }),
       page('Head and tummy! Bye bye!', 'head'),
     ],
   },
@@ -81,13 +83,13 @@ export const STORY_BANK: Story[] = [
       page('Jump! Jump!', 'jump', { prompt: 'What do you do?', choices: ['sleep', 'jump'], answerIndex: 1 }),
       page('Run! Run fast!', 'run', { prompt: 'What do you do?', choices: ['run', 'stop'], answerIndex: 0 }),
       page('Stop! Sit down! Stand up!', 'stop', { prompt: 'What do you do?', choices: ['jump', 'stop'], answerIndex: 1 }),
-      page('Dance! Sleep now. Bye bye!', 'dance'),
+      page('Dance! Bye bye!', 'dance'),
     ],
   },
   {
     id: 'bank-food-1', theme: 'food', title: '{name} is hungry',
     pages: [
-      page('{name} has an apple!', 'apple', { prompt: 'What do you want?', choices: ['apple', 'ball'], answerIndex: 0 }),
+      page('{name} has an apple!', 'apple', { prompt: 'What do you have?', choices: ['apple', 'ball'], answerIndex: 0 }),
       page('Drink milk! Yum!', 'milk', { prompt: 'What do you drink?', choices: ['juice', 'milk'], answerIndex: 1 }),
       page('Eat a cookie! Crunch!', 'cookie', { prompt: 'What do you eat?', choices: ['cookie', 'bread'], answerIndex: 0 }),
       page('{name} is happy! Bye bye!', 'foxy:eat'),
@@ -97,7 +99,8 @@ export const STORY_BANK: Story[] = [
     id: 'bank-food-2', theme: 'food', title: 'Yummy',
     pages: [
       page('A yellow banana! Yum!', 'banana', { prompt: 'What is yellow?', choices: ['apple', 'banana'], answerIndex: 1 }),
-      page('Bread and cheese! Yum!', 'cheese', { prompt: 'What is yummy?', choices: ['cheese', 'bread'], answerIndex: 0 }),
+      page('Bread! Yum!', 'bread', { prompt: 'What is yummy?', choices: ['cheese', 'bread'], answerIndex: 1 }),
+      page('Cheese! Yum!', 'cheese', { prompt: 'What is yummy?', choices: ['cheese', 'bread'], answerIndex: 0 }),
       page('Cake! Yum yum!', 'cake', { prompt: 'What is yummy?', choices: ['water', 'cake'], answerIndex: 1 }),
       page('Drink water! Bye bye!', 'water'),
     ],
@@ -108,7 +111,7 @@ export const STORY_BANK: Story[] = [
       page('This is mummy! Who is this?', 'mummy', { prompt: 'Who is this?', choices: ['mummy', 'daddy'], answerIndex: 0 }),
       page('This is daddy! Who is this?', 'daddy', { prompt: 'Who is this?', choices: ['mummy', 'daddy'], answerIndex: 1 }),
       page('A baby! Small baby!', 'baby', { prompt: 'Who is small?', choices: ['baby', 'daddy'], answerIndex: 0 }),
-      page('I love you! Bye!', 'grandma'),
+      page('I love you! Bye!', 'love'),
     ],
   },
   {
@@ -125,7 +128,7 @@ export const STORY_BANK: Story[] = [
     pages: [
       page('A ball! Bounce the ball!', 'ball', { prompt: 'What do you bounce?', choices: ['ball', 'doll'], answerIndex: 0 }),
       page('A car! Beep!', 'car', { prompt: 'Beep beep! What is it?', choices: ['bus', 'car'], answerIndex: 1 }),
-      page('My teddy! Nice!', 'teddy', { prompt: 'What is soft?', choices: ['teddy', 'blocks'], answerIndex: 0 }),
+      page('My teddy bear! Nice!', 'teddy', { prompt: 'What is soft?', choices: ['teddy', 'blocks'], answerIndex: 0 }),
       page('Blocks! Stack! Bye!', 'blocks'),
     ],
   },
@@ -135,14 +138,15 @@ export const STORY_BANK: Story[] = [
       page('The sun is up! What is up?', 'sun', { prompt: 'What is up?', choices: ['moon', 'sun'], answerIndex: 1 }),
       page('Rain! Plip plop!', 'rain', { prompt: 'What falls?', choices: ['rain', 'sun'], answerIndex: 0 }),
       page('A flower! What grows?', 'flower', { prompt: 'What grows?', choices: ['cloud', 'flower'], answerIndex: 1 }),
-      page('A rainbow! Night!', 'rainbow'),
+      page('A rainbow! Bye bye!', 'rainbow'),
     ],
   },
   {
     id: 'bank-politeness-1', theme: 'politeness', title: 'Hello!',
     pages: [
       page('Hello! What do you say?', 'hello', { prompt: 'What do you say?', choices: ['hello', 'goodbye'], answerIndex: 0 }),
-      page('Thank you! Please!', 'thankyou', { prompt: 'What do you say?', choices: ['sorry', 'thank you'], answerIndex: 1 }),
+      page('Thank you!', 'thankyou', { prompt: 'What do you say?', choices: ['sorry', 'thank you'], answerIndex: 1 }),
+      page('Please!', 'please', { prompt: 'What do you say?', choices: ['please', 'hello'], answerIndex: 0 }),
       page('Oops! Sorry!', 'sorry', { prompt: 'Oops! What do you say?', choices: ['sorry', 'hello'], answerIndex: 0 }),
       page('Bye bye! Bye bye!', 'goodbye'),
     ],
@@ -161,7 +165,7 @@ export const STORY_BANK: Story[] = [
     pages: [
       page('A car! Beep!', 'car', { prompt: 'What is it?', choices: ['car', 'boat'], answerIndex: 0 }),
       page('A bus! Big bus!', 'bus', { prompt: 'What is it?', choices: ['car', 'bus'], answerIndex: 1 }),
-      page('A plane! Up!', 'plane', { prompt: 'What flies?', choices: ['plane', 'bus'], answerIndex: 0 }),
+      page('A plane! Up!', 'plane', { prompt: 'What is it?', choices: ['plane', 'bus'], answerIndex: 0 }),
       page('A train! Choo choo! Bye!', 'train'),
     ],
   },
@@ -172,6 +176,60 @@ export const STORY_BANK: Story[] = [
       page('The elephant is big!', 'elephant', { prompt: 'What is big?', choices: ['elephant', 'mouse'], answerIndex: 0 }),
       page('The monkey swings!', 'monkey', { prompt: 'What swings?', choices: ['bear', 'monkey'], answerIndex: 1 }),
       page('The tiger! Rawr! Bye bye!', 'tiger'),
+    ],
+  },
+  {
+    id: 'bank-clothes-1', theme: 'clothes', title: 'Get dressed',
+    pages: [
+      page('This is my t-shirt!', 'tshirt', { prompt: 'What is it?', choices: ['hat', 'tshirt'], answerIndex: 1 }),
+      page('A hat! On my head!', 'hat', { prompt: 'What is it?', choices: ['shoes', 'hat'], answerIndex: 1 }),
+      page('My shoes! One, two!', 'shoes', { prompt: 'How many?', choices: ['one', 'two'], answerIndex: 1 }),
+      page('Socks! Bye bye!', 'socks'),
+    ],
+  },
+  {
+    id: 'bank-daily-1', theme: 'daily', title: 'My day',
+    pages: [
+      page('Wake up! Hello!', 'wake', { prompt: 'What do you say?', choices: ['hello', 'goodbye'], answerIndex: 0 }),
+      page('Brush my teeth!', 'brush', { prompt: 'What do you do?', choices: ['brush', 'read'], answerIndex: 0 }),
+      page('Wash my hands!', 'wash', { prompt: 'What do you do?', choices: ['wash', 'jump'], answerIndex: 0 }),
+      page('Read a book! Bye!', 'read'),
+    ],
+  },
+  {
+    id: 'bank-adjectives-1', theme: 'adjectives', title: 'Big and small',
+    pages: [
+      page('Big ball!', 'big', { prompt: 'What is big?', choices: ['big', 'small'], answerIndex: 0 }),
+      page('Small ball!', 'small', { prompt: 'What is small?', choices: ['big', 'small'], answerIndex: 1 }),
+      page('Hot! Yum!', 'hot', { prompt: 'What is hot?', choices: ['hot', 'cold'], answerIndex: 0 }),
+      page('Cold! Bye bye!', 'cold'),
+    ],
+  },
+  {
+    id: 'bank-weather-1', theme: 'nature', title: 'Weather walk',
+    pages: [
+      page('It is sunny!', 'sunny', { prompt: 'What is it?', choices: ['sunny', 'snowy'], answerIndex: 0 }),
+      page('It is windy!', 'windy', { prompt: 'What is it?', choices: ['windy', 'rain'], answerIndex: 0 }),
+      page('It is snowy!', 'snowy', { prompt: 'What is it?', choices: ['snowy', 'sunny'], answerIndex: 0 }),
+      page('Rain! Bye bye!', 'rain'),
+    ],
+  },
+  {
+    id: 'bank-questions-1', theme: 'questions', title: 'Ask and answer',
+    pages: [
+      page('What is this? A cat!', 'cat', { prompt: 'What is this?', choices: ['cat', 'dog'], answerIndex: 0 }),
+      page('Who is this? Mummy!', 'mummy', { prompt: 'Who is this?', choices: ['mummy', 'daddy'], answerIndex: 0 }),
+      page('How many? Two ducks!', 'count-two-ducks', { prompt: 'How many?', choices: ['one', 'two'], answerIndex: 1 }),
+      page('Here it is! Bye!', 'foxy:point'),
+    ],
+  },
+  {
+    id: 'bank-politeness-2', theme: 'politeness', title: 'Kind words every day',
+    pages: [
+      page('Please! Water, please!', 'please', { prompt: 'What do you say?', choices: ['please', 'sorry'], answerIndex: 0 }),
+      page('Thank you!', 'thankyou', { prompt: 'What do you say?', choices: ['hello', 'thank you'], answerIndex: 1 }),
+      page('Sorry! Oops!', 'sorry', { prompt: 'What do you say?', choices: ['sorry', 'yes'], answerIndex: 0 }),
+      page('Yes! Bye bye!', 'yes'),
     ],
   },
 ];

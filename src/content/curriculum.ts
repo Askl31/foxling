@@ -1,4 +1,4 @@
-import { wordArt } from './art';
+import { wordArt } from './art.ts';
 import type { Word, Chunk, Story } from '../engine/types';
 
 export const THEME_COLORS: Record<string, string> = {
@@ -73,16 +73,16 @@ export const WORDS: Word[] = [
   w('sleep', 'sleep', 'actions', 'verb', { gesture: 'dormir' }),
   w('eat', 'eat', 'actions', 'verb', { gesture: 'manger' }),
   w('drink', 'drink', 'actions', 'verb', { gesture: 'boire' }),
-  w('apple', 'apple', 'food', 'noun'),
-  w('banana', 'banana', 'food', 'noun'),
-  w('milk', 'milk', 'food', 'noun'),
-  w('water', 'water', 'food', 'noun'),
-  w('bread', 'bread', 'food', 'noun'),
-  w('cheese', 'cheese', 'food', 'noun'),
-  w('egg', 'egg', 'food', 'noun'),
-  w('cake', 'cake', 'food', 'noun'),
-  w('cookie', 'cookie', 'food', 'noun'),
-  w('juice', 'juice', 'food', 'noun'),
+  w('apple', 'apple', 'food', 'noun', { edible: true }),
+  w('banana', 'banana', 'food', 'noun', { edible: true }),
+  w('milk', 'milk', 'food', 'noun', { edible: true }),
+  w('water', 'water', 'food', 'noun', { edible: true }),
+  w('bread', 'bread', 'food', 'noun', { edible: true }),
+  w('cheese', 'cheese', 'food', 'noun', { edible: true }),
+  w('egg', 'egg', 'food', 'noun', { edible: true }),
+  w('cake', 'cake', 'food', 'noun', { edible: true }),
+  w('cookie', 'cookie', 'food', 'noun', { edible: true }),
+  w('juice', 'juice', 'food', 'noun', { edible: true }),
 ];
 
 const w2 = (id: string, text: string, theme: string, kind: Word['kind'] = 'noun'): Word => ({
@@ -101,13 +101,13 @@ export const WORDS_LEVEL2: Word[] = [
   w2('ball', 'ball', 'toys'), w2('doll', 'doll', 'toys'), w2('car', 'car', 'toys'),
   w2('teddy', 'teddy bear', 'toys', 'noun'), w2('blocks', 'blocks', 'toys'),
   w2('book', 'book', 'toys'), w2('cup', 'cup', 'food'),
-  w2('sun', 'sun', 'nature'), w2('sunny', 'sunny', 'nature'), w2('windy', 'windy', 'nature'),
-  w2('snowy', 'snowy', 'nature'), w2('cloud', 'cloud', 'nature'), w2('rain', 'rain', 'nature'),
+  w2('sun', 'sun', 'nature'), w2('sunny', 'sunny', 'nature', 'adjective'), w2('windy', 'windy', 'nature', 'adjective'),
+  w2('snowy', 'snowy', 'nature', 'adjective'), w2('cloud', 'cloud', 'nature'), w2('rain', 'rain', 'nature'),
   w2('tree', 'tree', 'nature'), w2('flower', 'flower', 'nature'), w2('rainbow', 'rainbow', 'nature'),
   w2('star', 'star', 'nature'), w2('moon', 'moon', 'nature'),
-  w2('hello', 'hello', 'politeness'), w2('goodbye', 'goodbye', 'politeness'),
-  w2('please', 'please', 'politeness'), w2('thankyou', 'thank you', 'politeness'),
-  w2('sorry', 'sorry', 'politeness'), w2('yes', 'yes', 'politeness'), w2('no', 'no', 'politeness'),
+  w2('hello', 'hello', 'politeness', 'chunk'), w2('goodbye', 'goodbye', 'politeness', 'chunk'),
+  w2('please', 'please', 'politeness', 'chunk'), w2('thankyou', 'thank you', 'politeness', 'chunk'),
+  w2('sorry', 'sorry', 'politeness', 'chunk'), w2('yes', 'yes', 'politeness', 'chunk'), w2('no', 'no', 'politeness', 'chunk'),
 ];
 
 const w3 = (id: string, text: string, theme: string, kind: Word['kind'] = 'noun'): Word => ({
@@ -115,15 +115,15 @@ const w3 = (id: string, text: string, theme: string, kind: Word['kind'] = 'noun'
 });
 
 export const WORDS_LEVEL3: Word[] = [
-  w3('happy', 'happy', 'emotions'), w3('sad', 'sad', 'emotions'), w3('angry', 'angry', 'emotions'),
-  w3('scared', 'scared', 'emotions'), w3('tired', 'tired', 'emotions'), w3('hungry', 'hungry', 'emotions'),
-  w3('love', 'I love you', 'emotions'), w3('hug', 'hug', 'emotions', 'verb'),
+  w3('happy', 'happy', 'emotions', 'adjective'), w3('sad', 'sad', 'emotions', 'adjective'), w3('angry', 'angry', 'emotions', 'adjective'),
+  w3('scared', 'scared', 'emotions', 'adjective'), w3('tired', 'tired', 'emotions', 'adjective'), w3('hungry', 'hungry', 'emotions', 'adjective'),
+  w3('love', 'I love you', 'emotions', 'chunk'), w3('hug', 'hug', 'emotions', 'verb'),
   w3('wake', 'wake up', 'daily', 'verb'), w3('brush', 'brush my teeth', 'daily', 'verb'),
   w3('wash', 'wash my hands', 'daily', 'verb'), w3('listen', 'listen', 'daily', 'verb'),
   w3('read', 'read', 'daily', 'verb'), w3('play', 'play', 'daily', 'verb'),
   w3('draw', 'draw', 'daily', 'verb'), w3('sing', 'sing', 'daily', 'verb'),
-  w3('big', 'big', 'adjectives'), w3('small', 'small', 'adjectives'), w3('hot', 'hot', 'adjectives'),
-  w3('cold', 'cold', 'adjectives'), w3('fast', 'fast', 'adjectives'), w3('slow', 'slow', 'adjectives'),
+  w3('big', 'big', 'adjectives', 'adjective'), w3('small', 'small', 'adjectives', 'adjective'), w3('hot', 'hot', 'adjectives', 'adjective'),
+  w3('cold', 'cold', 'adjectives', 'adjective'), w3('fast', 'fast', 'adjectives', 'adjective'), w3('slow', 'slow', 'adjectives', 'adjective'),
   w3('bus', 'bus', 'vehicles'), w3('bike', 'bike', 'vehicles'), w3('plane', 'plane', 'vehicles'),
   w3('boat', 'boat', 'vehicles'), w3('train', 'train', 'vehicles'), w3('truck', 'truck', 'vehicles'),
   w3('lion', 'lion', 'wild'), w3('elephant', 'elephant', 'wild'), w3('monkey', 'monkey', 'wild'),
@@ -249,9 +249,9 @@ export const STORIES: Story[] = [
     theme: 'farm',
     title: 'Foxy sees a cat',
     pages: [
-      { text: 'Foxy sees a cat. What does Foxy see? He sees a cat!', svg: wordArt('cat'), question: { prompt: 'What does Foxy see?', choices: ['cat', 'dog'], answerIndex: 0 } },
-      { text: 'Foxy sees a dog. What does Foxy see? He sees a dog!', svg: wordArt('dog'), question: { prompt: 'What does Foxy see?', choices: ['dog', 'cat'], answerIndex: 0 } },
-      { text: 'Foxy sees a duck. What does Foxy see? He sees a duck!', svg: wordArt('duck'), question: { prompt: 'What does Foxy see?', choices: ['duck', 'fish'], answerIndex: 0 } },
+      { text: 'Foxy sees a cat. What does Foxy see? He sees a cat!', svg: 'cat', question: { prompt: 'What does Foxy see?', choices: ['cat', 'dog'], answerIndex: 0 } },
+      { text: 'Foxy sees a dog. What does Foxy see? He sees a dog!', svg: 'dog', question: { prompt: 'What does Foxy see?', choices: ['dog', 'cat'], answerIndex: 0 } },
+      { text: 'Foxy sees a duck. What does Foxy see? He sees a duck!', svg: 'duck', question: { prompt: 'What does Foxy see?', choices: ['duck', 'fish'], answerIndex: 0 } },
       { text: 'Foxy is happy. Goodbye, Foxy!', svg: 'foxy:happy' },
     ],
   },
@@ -260,9 +260,9 @@ export const STORIES: Story[] = [
     theme: 'food',
     title: 'Foxy is hungry',
     pages: [
-      { text: 'Foxy is hungry. Foxy wants an apple. Yum!', svg: wordArt('apple'), question: { prompt: 'What does Foxy want?', choices: ['apple', 'banana'], answerIndex: 0 } },
-      { text: 'Foxy drinks milk. Foxy likes milk!', svg: wordArt('milk'), question: { prompt: 'What does Foxy drink?', choices: ['milk', 'juice'], answerIndex: 0 } },
-      { text: 'Foxy eats a cookie. Yummy cookie!', svg: wordArt('cookie'), question: { prompt: 'What does Foxy eat?', choices: ['cookie', 'bread'], answerIndex: 0 } },
+      { text: 'Foxy is hungry. Foxy wants an apple. Yum!', svg: 'apple', question: { prompt: 'What does Foxy want?', choices: ['apple', 'banana'], answerIndex: 0 } },
+      { text: 'Foxy drinks milk. Foxy likes milk!', svg: 'milk', question: { prompt: 'What does Foxy drink?', choices: ['milk', 'juice'], answerIndex: 0 } },
+      { text: 'Foxy eats a cookie. Yummy cookie!', svg: 'cookie', question: { prompt: 'What does Foxy eat?', choices: ['cookie', 'bread'], answerIndex: 0 } },
       { text: 'Foxy is happy now. Bye bye!', svg: 'foxy:eat' },
     ],
   },
@@ -271,9 +271,9 @@ export const STORIES: Story[] = [
     theme: 'actions',
     title: 'Foxy says jump!',
     pages: [
-      { text: 'Foxy says: Jump! Jump, jump, jump!', svg: wordArt('jump'), question: { prompt: 'What does Foxy say?', choices: ['jump', 'sleep'], answerIndex: 0 } },
-      { text: 'Foxy says: Clap! Clap your hands!', svg: wordArt('clap'), question: { prompt: 'Clap what?', choices: ['hands', 'feet'], answerIndex: 0 } },
-      { text: 'Foxy says: Stop! Stop now. Good!', svg: wordArt('stop'), question: { prompt: 'What does Foxy say?', choices: ['stop', 'run'], answerIndex: 0 } },
+      { text: 'Foxy says: Jump! Jump, jump, jump!', svg: 'jump', question: { prompt: 'What does Foxy say?', choices: ['jump', 'sleep'], answerIndex: 0 } },
+      { text: 'Foxy says: Clap! Clap your hands!', svg: 'clap', question: { prompt: 'Clap what?', choices: ['hands', 'feet'], answerIndex: 0 } },
+      { text: 'Foxy says: Stop! Stop now. Good!', svg: 'stop', question: { prompt: 'What does Foxy say?', choices: ['stop', 'run'], answerIndex: 0 } },
       { text: 'Foxy says: Sleep. Good night!', svg: 'foxy:sleep' },
     ],
   },

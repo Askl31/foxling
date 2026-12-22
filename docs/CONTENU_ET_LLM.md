@@ -1,63 +1,124 @@
-# 🤖 Contenu pré-généré & utilisation de la clé Mistral
+# Contenu pré-généré et utilisation de Mistral
 
 ## Principe
 
-**Pendant l'utilisation par les enfants, AUCUN appel LLM n'est fait.** Tout le contenu nécessaire est déjà dans l'app (100 % offline) :
+Une session enfant n’appelle pas le modèle de chat Mistral. Les histoires, les mots, les images et les jeux sont embarqués dans l’application. La génération d’une histoire depuis l’espace parent et la synthèse des phrases non mise en cache sont des actions réseau explicites.
 
-- **78 histoires pré-générées** commitées (18 banque + 60 générées et validées dans `src/content/generated-stories.json`) dans `src/content/storyBank.ts`, choisies de façon déterministe (profil + jour) → chaque enfant a une histoire différente chaque jour, sans réseau.
-- **~133 mots** avec illustrations SVG embarquées, **10 chansons**.
-- Voix : TTS du navigateur (Web Speech API), aucune requête.
+Contenu validé au 22 décembre 2026 :
 
-## Génération EN AMONT avec votre clé Mistral (coût maîtrisé, batch)
+- **152 mots**, 10 scènes de comptage, 10 chansons et 7 mini-jeux ;
+- **167 visuels SVG** dans la galerie de revue ;
+- **84 histoires** : 24 rédigées à la main, avec 100 pages au total, et 60 générées localement ;
+- **831 entrées** dans le manifeste audio commité, avec **1 003 fichiers MP3** présents, dont d’anciens fichiers conservés pour compatibilité.
 
-La clé se lit **uniquement** depuis la variable d'environnement, jamais écrite dans le dépôt :
+L’application et les ressources déjà consultées peuvent fonctionner hors ligne après leur mise en cache. Une ressource jamais téléchargée n’est pas garantie disponible hors ligne. La voix du navigateur dépend elle-même des voix installées sur l’appareil.
+
+## Génération locale, sans clé ni coût
 
 ```bash
-# 40 histoires validées (liste blanche auto) commitées dans le dépôt :
-MISTRAL_API_KEY=sk-... node scripts/generate-content.mjs stories --count 40 --name Foxy
-
-# Audio pré-généré (Voxtral TTS) mis en cache par le service worker :
-MISTRAL_API_KEY=sk-... node scripts/generate-content.mjs audio --out public/audio --texts "cat,dog,duck,apple"
+node scripts/build-story-bank.mjs --count 60
+npm run build:art
+npm run audit:content
 ```
 
-Modèle utilisé : `mistral-small-latest` (~0,15 $/M tokens entrée). Une histoire ≈ 1 000 tokens ≈ **0,0002 $**. 40 histoires ≈ quelques centimes, une seule fois.
+- `build-story-bank.mjs` écrit `src/content/generated-stories.json` avec des templates adaptés au type de mot et un générateur pseudo-aléatoire déterministe.
+- `build-art.mjs` écrit `src/content/art.ts` et `public/art-review.html`.
+- `check-quizzes.mjs` vérifie notamment les mots, les illustrations, les comptes et les quiz.
 
-Chaque histoire LLM passe par le **validateur programmatique** (`validateStory`) : lexique hors liste blanche → régénération (max 3) → rejet. Le JSON généré est commité : ensuite, zéro coût.
+Les fichiers générés doivent être modifiés par leurs scripts, puis relus dans le diff.
 
-## Génération À LA DEMANDE depuis l'espace parent (optionnel)
+## Génération d’histoires en amont avec Mistral
 
-**En production (Netlify/Vercel)** — recommandé : mettez `MISTRAL_API_KEY` dans les **variables d'environnement du site** (jamais dans le code ni le navigateur). L'espace parent appelle alors le proxy serveur :
+La clé est lue uniquement dans `MISTRAL_API_KEY`. Ne la collez ni dans un fichier suivi par Git, ni dans un log ou une conversation.
 
-- Netlify : `netlify/functions/generate-story.mjs` → `POST /api/generate-story`
-- Vercel : `api/generate-story.ts` (edge) → `POST /api/generate-story`
+```bash
+node scripts/generate-content.mjs stories \
+  --count 4 \
+  --themes farm,food \
+  --name Foxy \
+  --out /tmp/foxling-stories.json
+```
 
-**En local** : champ « clé dev » dans l'espace parent → appel direct à `api.mistral.ai`, clé en `sessionStorage` uniquement (mémoire d'onglet, jamais persistée ni loguée).
+Cette commande de contrôle écrit dans `/tmp` et permet de relire le résultat avant une génération dans le dépôt. Sans `--out`, la destination est `src/content/generated-stories.json`. Les chemins relatifs sont résolus depuis la racine du dépôt ; les chemins absolus sont respectés.
 
-Dans les deux cas : « Générer une histoire pour {prénom} » envoie la liste des mots **déjà appris** + prénom + passions, et le résultat est **validé localement** (liste blanche) avant affichage — rejet avec la liste des mots non appris sinon.
+Options disponibles :
 
-## Voix pré-générées (Voxtral TTS) — disponibles pour tous les mots, chansons, phrases et histoires
+- `--count` : nombre entier de 1 à 100 ;
+- `--themes` : thèmes séparés par des virgules ;
+- `--name` : prénom utilisé dans les templates ;
+- `--passions` : centres d’intérêt séparés par des virgules ;
+- `--out` : fichier JSON de destination.
 
-### 1. Générer le manifeste (aucun coût)
+Le mode hybride ne demande pas au LLM de rédiger les phrases. Il choisit 3 ou 4 acteurs parmi le curriculum ; les acteurs inconnus ou dupliqués sont écartés. Les pages, les questions et les illustrations sont assemblées localement avec `scripts/story-utils.mjs`, puis le lexique des pages est validé. Les histoires existantes sont conservées et les nouveaux identifiants uniques sont ajoutés : deux exécutions identiques ne se remplacent pas silencieusement.
+
+Le modèle de chat utilisé est `mistral-small-latest`. Les tarifs et quotas peuvent changer : consultez la console Mistral et commencez avec un petit `--count`.
+
+## Génération depuis l’espace parent
+
+Le panneau **Générateur d’histoires IA** permet de choisir le profil concerné. Le bouton reste disponible sans clé de développement afin d’utiliser le proxy serveur :
+
+- Netlify : `netlify/functions/generate-story.mjs`, route `/api/generate-story` ;
+- Vercel : `api/generate-story.ts`, même route.
+
+Définissez `MISTRAL_API_KEY` dans les variables d’environnement de la plateforme. La clé ne doit jamais être exposée dans le code navigateur.
+
+En développement, une clé peut être fournie dans le panneau. Elle est conservée dans `sessionStorage` pour l’onglet et sert de secours si le proxy est indisponible. Utilisez « Oublier la clé » après le test.
+
+La requête contient le prénom, les passions et les mots réellement au stade `D14`, `D30` ou `Acquired`. Les mots-outils grammaticaux ne sont pas comptés comme appris. Si aucun mot n’est encore appris, un petit lexique de secours est utilisé. La réponse est validée localement avant l’aperçu ; une histoire rejetée n’est pas affichée comme valide. Cet aperçu est temporaire : pour ajouter durablement des histoires à la banque, utilisez le générateur en amont.
+
+## Audio pré-généré
+
+### 1. Contrôler le manifeste sans l’écrire
+
+```bash
+node scripts/build-tts-manifest.mjs --dry-run
+```
+
+Au 22 décembre 2026, la simulation contient **1 074 textes** : les 831 entrées existantes, toutes avec leur MP3, et **243 nouveaux textes** à synthétiser. Le générateur conserve les anciennes entrées et leurs slugs, puis ajoute les consignes adaptées aux types de mots et les chants de secours qui n’ont pas de chanson correspondante.
+
+Le manifeste commité reste volontairement à 831 entrées tant que ces nouveaux MP3 ne sont pas générés. Les nouveaux prompts utilisent ainsi directement le repli prévu au lieu de référencer un fichier absent.
+
+### 2. Régénérer le manifeste et les MP3
+
 ```bash
 node scripts/build-tts-manifest.mjs
-# → public/audio/manifest.json : 332 entrées (135 mots + prompts « Show me the… »,
-#   10 chansons ligne par ligne, 22 phrases fixes de l'interface enfant)
+node scripts/generate-audio.mjs --limit 20
+node scripts/generate-audio.mjs
+node scripts/build-tts-manifest.mjs --dry-run
 ```
 
-### 2. Générer tous les MP3 avec votre clé (environnement uniquement, ~0,0001 $ au total)
+La première commande réécrit `public/audio/manifest.json`. Les commandes suivantes créent les MP3 manquants ; `--limit 20` limite le premier essai payant, puis la commande sans limite termine le lot en ignorant les fichiers déjà présents. La simulation finale doit annoncer zéro MP3 à générer.
+
+Le script audio utilise le modèle `voxtral-mini-tts-3-0` et la voix `MISTRAL_TTS_VOICE` si elle est définie, sinon `voice_1786`. Vérifiez les tarifs, les voix autorisées et les quotas avant un lot complet. Le fichier `public/audio/report.json` indique les réussites et les échecs.
+
+### 3. Phrases dynamiques et ordre de lecture
+
+Pour une page d’histoire non pré-générée, `src/games/StoryView.tsx` utilise `fetchAndCacheAudio` :
+
+1. cache CacheStorage ou MP3 pré-généré ;
+2. `POST /api/tts` si une clé serveur est configurée ;
+3. voix du navigateur si aucun audio exploitable n’est disponible.
+
+Les mini-jeux utilisent `playAudio` : MP3 pré-généré si son entrée est résolue, sinon voix du navigateur. Ils n’appellent pas le proxy TTS dynamique.
+
+Sans clé serveur, `/api/tts` répond **204**. Les réponses **401/403** suspendent les nouveaux appels dynamiques pendant 5 minutes ; les erreurs serveur pendant 30 secondes. Les audio dynamiques reçus sont mis dans CacheStorage pour leurs prochaines lectures.
+
+Routes serveur :
+
+- Netlify : `netlify/functions/tts.mjs` ;
+- Vercel : `api/tts.ts` et `server/ttsCore.ts` ;
+- développement et preview Vite : `vite.config.ts`.
+
+## Vérification avant publication
+
 ```bash
-MISTRAL_API_KEY=sk-... node scripts/generate-audio.mjs            # tout générer
-MISTRAL_API_KEY=sk-... node scripts/generate-audio.mjs --limit 50  # test partiel
-MISTRAL_TTS_VOICE=gb_jane_neutral MISTRAL_API_KEY=... node scripts/generate-audio.mjs  # autre voix
-# → public/audio/<slug>.mp3 (servis tels quels, mis en cache par le service worker : 100 % offline)
+npm test
+npm run build
+npm run audit:content
+npm audit --audit-level=critical
+node scripts/build-tts-manifest.mjs --dry-run
+git diff --check
+git status --short
 ```
 
-### 3. Phrases dynamiques (histoires avec le prénom de l'enfant)
-Le proxy serveur génère à la volée et le client met en cache (CacheStorage) :
-- Netlify : `netlify/functions/tts.mjs` → `POST /api/tts` (clé `MISTRAL_API_KEY` en env Netlify)
-- Vercel : `api/tts.ts` (edge) → `POST /api/tts` (clé `MISTRAL_API_KEY` en env Vercel)
-
-### 4. Ordre de lecture dans l'app (`src/speech/audioCache.ts`)
-MP3 pré-généré → MP3 généré à la volée et caché → TTS navigateur (fallback si aucun des deux).
-
-**Coût total pour 2 enfants : ~0,0001 $ one-shot pour tous les MP3** (les ~7 000 caractères × 13 $/1 M). Ensuite : **0 appel, 0 $, 100 % offline**, qualité Voxtral.
+Relisez le diff et ajoutez uniquement les chemins concernés avec `git add -- <chemins>`. N’utilisez pas `git add -A` et ne commitez pas `node_modules`, `dist`, les fichiers temporaires ou les `*.tsbuildinfo` modifiés par le build.

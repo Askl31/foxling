@@ -1,8 +1,8 @@
 import generated from './generated-stories.json';
 import { STORY_BANK, storyBankFor, withChildName } from './storyBank';
-import { wordById } from './curriculum';
-import { wordArt } from './art';
-import type { Story } from '../engine/types';
+import { allowedLexicon, normalizeToken, validateStory } from '../engine/lexicon';
+import { generateStory } from './storyGen';
+import type { AppState, Story } from '../engine/types';
 
 interface GeneratedPage {
   text: string;
@@ -24,27 +24,45 @@ function toStory(g: GeneratedStory): Story {
     id: g.id,
     theme: g.theme,
     title: g.title,
-    pages: g.pages.map((p) => {
-      const w = p.imageHint && wordById(p.imageHint);
-      return {
-        text: p.text,
-        svg: w ? w.svg : p.imageHint === 'foxy' ? 'foxy:happy' : wordArt(p.imageHint),
-        question: p.question
-          ? { prompt: p.question.prompt, choices: p.question.choices, answerIndex: p.question.answerIndex }
-          : undefined,
-      };
-    }),
+    pages: g.pages.map((p) => ({
+      text: p.text,
+      svg: p.imageHint === 'foxy' ? 'foxy:happy' : p.imageHint,
+      question: p.question
+        ? { prompt: p.question.prompt, choices: p.question.choices, answerIndex: p.question.answerIndex }
+        : undefined,
+    })),
   };
 }
 
 export const GENERATED_STORIES: Story[] = raw.map(toStory);
 export const ALL_STORIES: Story[] = [...STORY_BANK, ...GENERATED_STORIES];
 
+function hash(value: string): number {
+  let result = 0;
+  for (let i = 0; i < value.length; i++) result = (result * 31 + value.charCodeAt(i)) >>> 0;
+  return result;
+}
+
 export function storyOfTheDay(profileId: string, dateISO: string): Story {
-  let h = 0;
-  const s = `${profileId}:${dateISO}`;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-  return ALL_STORIES[h % ALL_STORIES.length];
+  return ALL_STORIES[hash(`${profileId}:${dateISO}`) % ALL_STORIES.length];
+}
+
+export function storyForProfile(
+  state: AppState,
+  profileId: string,
+  dateISO: string,
+  sessionWordIds: string[],
+  childName: string,
+  passions: string[] = [],
+): Story {
+  const allowed = allowedLexicon(state.wordStates[profileId] ?? {}, sessionWordIds);
+  allowed.add('name');
+  const normalizedName = normalizeToken(childName);
+  if (normalizedName) allowed.add(normalizedName);
+  const candidates = ALL_STORIES.filter((story) => validateStory(story, allowed).length === 0);
+  const seed = hash(`${profileId}:${dateISO}`);
+  if (candidates.length > 0) return candidates[seed % candidates.length];
+  return generateStory({ state, profileId, sessionWordIds, childName, passions, seed });
 }
 
 export { storyBankFor, withChildName };

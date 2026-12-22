@@ -47,12 +47,15 @@ export interface DayHistory {
   durationSec: number;
 }
 
+export type ProfileWordStates = Record<string, WordState>;
+export type ProfileChunkStates = Record<string, ChunkState>;
+
 export interface AppState {
   version: number;
   profiles: ChildProfile[];
   activeProfileId: string | null;
-  wordStates: Record<string, WordState>;
-  chunkStates: Record<string, ChunkState>;
+  wordStates: Record<string, ProfileWordStates>;
+  chunkStates: Record<string, ProfileChunkStates>;
   customWords: CustomWord[];
   history: Record<string, DayHistory[]>;
   settings: {
@@ -67,8 +70,9 @@ export interface Word {
   text: string;
   theme: string;
   level: 1 | 2 | 3;
-  kind: 'noun' | 'verb' | 'chunk' | 'number' | 'color';
+  kind: 'noun' | 'verb' | 'chunk' | 'number' | 'color' | 'adjective';
   svg: string;
+  edible?: boolean;
   gesture?: string;
   similarTo?: string[];
 }

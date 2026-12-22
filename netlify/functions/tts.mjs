@@ -7,7 +7,7 @@
 export const handler = async (event) => {
   if (event.httpMethod !== 'POST') return { statusCode: 405, body: 'Méthode non autorisée' };
   const key = process.env.MISTRAL_API_KEY;
-  if (!key) return { statusCode: 500, body: JSON.stringify({ error: 'MISTRAL_API_KEY non configurée côté serveur.' }) };
+  if (!key) return { statusCode: 204, body: '' };
   let body;
   try { body = JSON.parse(event.body ?? '{}'); } catch { return { statusCode: 400, body: JSON.stringify({ error: 'JSON invalide' }) }; }
   const text = String(body?.text ?? '').slice(0, 500);
@@ -25,7 +25,8 @@ export const handler = async (event) => {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      return { statusCode: 502, body: JSON.stringify({ error: `API Mistral: HTTP ${res.status} ${err?.error?.message ?? ''}`.trim() }) };
+      const statusCode = res.status === 401 || res.status === 403 ? res.status : 502;
+      return { statusCode, body: JSON.stringify({ error: `API Mistral: HTTP ${res.status} ${err?.error?.message ?? ''}`.trim() }) };
     }
     const rawBuf = Buffer.from(await res.arrayBuffer());
     let buf = rawBuf;
