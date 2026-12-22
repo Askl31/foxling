@@ -46,11 +46,11 @@ La première commande réécrit `public/audio/manifest.json`. La seconde ne dema
 
 Avec le curriculum actuel et les réglages par défaut `playful + slow`, le résultat attendu est :
 
-- **242 MP3 manquants** ;
-- **11 709 caractères**, tags compris ;
-- environ **0,1522 USD / 0,1294 EUR**, hors éventuels minimums de facturation.
+- **240 MP3 manquants** ;
+- **11 614 caractères**, tags compris ;
+- environ **0,1510 USD / 0,1283 EUR**, hors éventuels minimums de facturation.
 
-Sans tags, le volume est de 4 933 caractères, environ 0,0641 USD / 0,0545 EUR. Vérifiez les tarifs et quotas de votre compte avant `--yes`.
+Sans tags, le volume est de 4 894 caractères, environ 0,0636 USD / 0,0541 EUR. Vérifiez les tarifs et quotas de votre compte avant `--yes`.
 
 ## 3. Choisir la voix
 
@@ -91,7 +91,7 @@ Génération de tous les fichiers manquants avec la voix choisie :
 npm run audio:quality -- --yes
 ```
 
-Le script ignore les MP3 déjà présents. Après une erreur, corrigez la cause puis relancez la même commande : seuls les fichiers manquants sont repris.
+Le script ignore les MP3 déjà présents. Après une erreur, corrigez la cause puis relancez d’abord `npm run audio:quality -- --dry-run` : le nombre de manquants doit avoir diminué. S’il reste identique ou si des MP3 déjà créés sont annoncés, n’utilisez pas `--yes` et vérifiez le dossier `public/audio`, la racine du projet et d’éventuels nettoyage ou changement de clone. Cela évite de payer deux fois la même synthèse.
 
 ### Personnaliser la diction
 
@@ -109,26 +109,29 @@ MISTRAL_TTS_EMOTION= MISTRAL_TTS_PACE= npm run audio:quality -- --yes
 
 Les émotions et rythmes acceptés sont validés par le script. Le modèle ajoute aussi `language: "en"` pour garantir la prononciation anglaise.
 
-## 5. Exclusion explicite d’un prompt
+## 5. Exclusions explicites de prompts
 
-`scripts/tts-exclusions.mjs` contient actuellement une exclusion :
+`scripts/tts-exclusions.mjs` contient actuellement trois exclusions, toutes causées par un HTTP 403 `guardrail_violation`, code 1920 :
 
-- slug : `find-the-black-one-ghe` ;
-- texte : `Find the black one!` ;
-- cause : HTTP 403 `guardrail_violation`, code 1920 ;
-- repli : `browser-speech`, la voix du navigateur.
+| Slug | Texte | Repli |
+|---|---|---|
+| `find-the-black-one-ghe` | `Find the black one!` | `browser-speech` |
+| `black-black-black-6a` | `black, black, black!` | `browser-speech` |
+| `find-the-white-one-r48` | `Find the white one!` | `browser-speech` |
 
-Cette exclusion ne contourne pas la décision de Mistral et ne déguise pas le texte. Le générateur retire le slug avant la sélection des fichiers, **même avec `--force`**, et le consigne dans `exclusions` du rapport. Le générateur de manifeste retire également cette entrée, y compris si elle provient d’un ancien manifeste, et recopie la liste dans la propriété `exclusions` du JSON.
+Ces exclusions ne contournent pas les décisions de Mistral et ne déguisent pas les textes. Le générateur retire les slugs avant la sélection des fichiers, **même avec `--force`**, et les consigne dans `exclusions` du rapport. Le générateur de manifeste retire également ces entrées, y compris si elles proviennent d’un ancien manifeste, et recopie la liste dans la propriété `exclusions` du JSON.
 
-Comme le prompt n’est plus résolu par le manifeste, `playAudio` appelle directement la voix du navigateur sans tenter de charger un MP3 absent. Les autres fichiers manquants peuvent être générés normalement. Ne retirez cette exclusion qu’après une revue explicite du blocage par Mistral, puis régénérez le manifeste et l’audio concerné.
+Comme ces prompts ne sont plus résolus par le manifeste, `playAudio` appelle directement la voix du navigateur sans tenter de charger un MP3 absent. Les autres fichiers manquants peuvent être générés normalement. Ne retirez une exclusion qu’après une revue explicite du blocage correspondant par Mistral, puis régénérez le manifeste et l’audio concerné.
 
 ## 6. Comprendre le rapport
 
 `public/audio/report-quality.json` contient :
 
 - le modèle, la voix, l’émotion et le rythme ;
-- le nombre de fichiers demandés, créés, différés et en échec ;
-- les caractères facturés estimés et le coût indicatif ;
+- `requested` : le nombre de fichiers sélectionnés pour le lot et son devis ;
+- `attempted` : le nombre d’appels réellement tentés, `done` et `failed` leurs résultats ;
+- `deferred` : les fichiers non tentés, y compris après un arrêt sur 401/403 ou à cause de `--limit` ;
+- les caractères et le coût estimés pour le lot sélectionné, qui peuvent surpasser la facturation réelle si le lot est interrompu ;
 - `generatedFiles` : les chemins relatifs des MP3 créés, utiles pour la relecture et l’ajout Git ;
 - `failures` : les erreurs par slug, sans la clé API ;
 - `exclusions` : les slugs volontairement exclus, leur raison et leur repli.

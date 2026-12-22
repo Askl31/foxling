@@ -115,6 +115,7 @@ async function main() {
   }
 
   await Promise.all(Array.from({ length: Math.min(3, items.length) }, () => worker()));
+  const attempted = completed + failures.length;
   const report = {
     generatedAt: new Date().toISOString(),
     model,
@@ -122,10 +123,11 @@ async function main() {
     emotion: emotion || null,
     pace: pace || null,
     requested: items.length,
+    attempted,
     done: completed,
     failed: failures.length,
     alreadyPresent: entries.length - missing.length,
-    deferred: missing.length - selected.length,
+    deferred: missing.length - attempted,
     exclusions: TTS_EXCLUSIONS,
     characters,
     estimatedUSD: Number(estimatedUSD.toFixed(4)),
@@ -135,7 +137,7 @@ async function main() {
   };
   const reportPath = join(outputDir, 'report-quality.json');
   writeFileSync(reportPath, JSON.stringify(report, null, 2));
-  console.log(`Terminé: ${completed} créés, ${failures.length} échecs, ${report.deferred} différés, ${TTS_EXCLUSIONS.length} exclus. Rapport: ${reportPath}`);
+  console.log(`Terminé: ${completed} créés, ${failures.length} échecs, ${report.deferred} différés (${attempted}/${items.length} tentés), ${TTS_EXCLUSIONS.length} exclus. Rapport: ${reportPath}`);
   if (failures.length) process.exitCode = 1;
 }
 

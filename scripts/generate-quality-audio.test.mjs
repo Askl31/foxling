@@ -19,6 +19,8 @@ function createFixture() {
   writeFileSync(join(audioDir, 'manifest.json'), JSON.stringify({
     entries: [
       { slug: 'find-the-black-one-ghe', text: 'Find the black one!', kind: 'prompt-show-me' },
+      { slug: 'black-black-black-6a', text: 'black, black, black!', kind: 'chant' },
+      { slug: 'find-the-white-one-r48', text: 'Find the white one!', kind: 'prompt-show-me' },
       { slug: 'existing', text: 'cat', kind: 'word' },
       { slug: 'new-prompt', text: 'Show me: jump!', kind: 'prompt-show-me' },
       { slug: 'new-chant', text: 'dog, dog, dog!', kind: 'chant' },
@@ -110,11 +112,16 @@ describe('generate-quality-audio', () => {
         alreadyPresent: 1,
       });
       expect(report.generatedFiles).toHaveLength(2);
-      expect(report.exclusions).toEqual([
+      expect(report.exclusions).toHaveLength(3);
+      expect(report.exclusions).toEqual(expect.arrayContaining([
         expect.objectContaining({ slug: 'find-the-black-one-ghe', fallback: 'browser-speech' }),
-      ]);
-      expect(report.generatedFiles.some((file) => file.slug === 'find-the-black-one-ghe')).toBe(false);
-      expect(existsSync(join(directory, 'public/audio/find-the-black-one-ghe.mp3'))).toBe(false);
+        expect.objectContaining({ slug: 'black-black-black-6a', fallback: 'browser-speech' }),
+        expect.objectContaining({ slug: 'find-the-white-one-r48', fallback: 'browser-speech' }),
+      ]));
+      expect(report.generatedFiles.some((file) => ['find-the-black-one-ghe', 'black-black-black-6a', 'find-the-white-one-r48'].includes(file.slug))).toBe(false);
+      for (const slug of ['find-the-black-one-ghe', 'black-black-black-6a', 'find-the-white-one-r48']) {
+        expect(existsSync(join(directory, `public/audio/${slug}.mp3`))).toBe(false);
+      }
       for (const file of report.generatedFiles) {
         const path = join(directory, file.path);
         expect(existsSync(path)).toBe(true);
@@ -158,7 +165,47 @@ describe('generate-quality-audio', () => {
       expect(report.generatedFiles.map((file) => file.slug)).toEqual(['existing']);
       expect(requestCount(log)).toBe(1);
       expect(readFileSync(log, 'utf8')).not.toContain('Find the black one!');
-      expect(existsSync(join(directory, 'public/audio/find-the-black-one-ghe.mp3'))).toBe(false);
+      expect(readFileSync(log, 'utf8')).not.toContain('black, black, black!');
+      expect(readFileSync(log, 'utf8')).not.toContain('Find the white one!');
+      for (const slug of ['find-the-black-one-ghe', 'black-black-black-6a', 'find-the-white-one-r48']) {
+        expect(existsSync(join(directory, `public/audio/${slug}.mp3`))).toBe(false);
+      }
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('compte les fichiers non tentés comme différés après un guardrail 403', () => {
+    const directory = createFixture();
+    const manifestPath = join(directory, 'public/audio/manifest.json');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    for (let index = 0; index < 4; index++) {
+      manifest.entries.push({ slug: `extra-${index}`, text: `Extra ${index}`, kind: 'fixed' });
+    }
+    writeFileSync(manifestPath, JSON.stringify(manifest));
+    const mock = join(directory, 'mock.mjs');
+    const log = join(directory, 'requests.log');
+    writeFileSync(mock, `
+      import { appendFileSync } from 'node:fs';
+      globalThis.fetch = async () => {
+        appendFileSync(process.env.MOCK_REQUEST_LOG, 'call\\n');
+        return new Response('guardrail_violation', { status: 403 });
+      };
+    `);
+
+    try {
+      const result = run(directory, ['--yes'], {
+        MISTRAL_API_KEY: 'dummy',
+        MOCK_REQUEST_LOG: log,
+      }, ['--import', mock]);
+      expect(result.status).toBe(1);
+      const report = JSON.parse(readFileSync(join(directory, 'public/audio/report-quality.json'), 'utf8'));
+      expect(requestCount(log)).toBe(3);
+      expect(report.requested).toBe(6);
+      expect(report.attempted).toBe(3);
+      expect(report.failed).toBe(3);
+      expect(report.deferred).toBe(3);
+      expect(result.stdout).toContain('3 différés');
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

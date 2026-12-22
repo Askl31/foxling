@@ -51,10 +51,15 @@ describe('TTS manifest generator', () => {
       }
       expect(byText.has('cat, cat, cat!')).toBe(false);
       expect(byText.has('Find the black one!')).toBe(false);
-      expect(generated.entries.some((entry) => entry.slug === 'find-the-black-one-ghe')).toBe(false);
-      expect(generated.exclusions).toEqual([
+      expect(byText.has('black, black, black!')).toBe(false);
+      expect(byText.has('Find the white one!')).toBe(false);
+      expect(generated.entries.some((entry) => ['find-the-black-one-ghe', 'black-black-black-6a', 'find-the-white-one-r48'].includes(entry.slug))).toBe(false);
+      expect(generated.exclusions).toHaveLength(3);
+      expect(generated.exclusions).toEqual(expect.arrayContaining([
         expect.objectContaining({ slug: 'find-the-black-one-ghe', fallback: 'browser-speech' }),
-      ]);
+        expect.objectContaining({ slug: 'black-black-black-6a', fallback: 'browser-speech' }),
+        expect.objectContaining({ slug: 'find-the-white-one-r48', fallback: 'browser-speech' }),
+      ]));
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

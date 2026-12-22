@@ -19,7 +19,7 @@ Prérequis : **Node.js 22.18 ou supérieur** (import TypeScript natif pour les s
 ```bash
 npm ci
 npm run dev             # serveur de développement
-npm test                # 95 tests unitaires et de régression
+npm test                # 96 tests unitaires et de régression
 npm run build           # typage + build de production
 npm run audit:content   # audit des mots, images, comptes et quiz
 npm audit               # audit des dépendances
@@ -40,8 +40,8 @@ npm run audio:quality -- --dry-run   # volume et coût TTS sans appel API
 - La coquille PWA et les ressources déjà consultées sont mises en cache par le service worker. Une ressource non consultée n’est pas prétendument disponible hors ligne.
 - Les mini-jeux utilisent le MP3 pré-généré résolu par le manifeste, sinon la voix du navigateur. Une page d’histoire dynamique peut aussi appeler `/api/tts` si une clé serveur est configurée, avant le repli voix.
 - Sans clé, l’API répond **204**. Les audio dynamiques reçus sont mis en cache dans CacheStorage pour leurs prochaines lectures.
-- La simulation complète détecte **242 nouveaux prompts ou chants sans MP3**. Ils ne sont pas ajoutés au manifeste commité avant leur synthèse ; les textes concernés utilisent le repli prévu.
-- `Find the black one!` (`find-the-black-one-ghe`) est **exclu explicitement** après un guardrail Mistral : aucun nouvel appel n’est fait pour ce texte, même avec `--force`, et le prompt utilise la voix du navigateur. Voir [la documentation audio](docs/GENERATION_VOIX.md#5-exclusion-explicite-dun-prompt).
+- La simulation complète détecte **240 nouveaux prompts ou chants sans MP3**. Ils ne sont pas ajoutés au manifeste commité avant leur synthèse ; les textes concernés utilisent le repli prévu.
+- `Find the black one!`, `black, black, black!` et `Find the white one!` sont **exclus explicitement** après des guardrails Mistral : aucun nouvel appel n’est fait pour ces textes, même avec `--force`, et ils utilisent la voix du navigateur. Voir [la documentation audio](docs/GENERATION_VOIX.md#5-exclusions-explicites-de-prompts).
 
 ### Générer les voix après clonage
 
